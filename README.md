@@ -1,36 +1,159 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Transportation Operations Dashboard
 
-## Getting Started
+A small internal tool for a transportation team: sign in, manage **trips**, and see a **dashboard** of trip counts, revenue, operating expenses and profit with charts. Two roles: **Admin** can create trips and change their status; **Viewer** can only look. Permissions are enforced on the server.
 
-First, run the development server:
+**Stack:** Next.js 16 (React 19, App Router) · TypeScript · Next.js route handlers (Node.js) · PostgreSQL 17 · Drizzle ORM · Better Auth · Zod · Recharts · Tailwind CSS · Vitest
+
+---
+
+## Quick start (no accounts needed)
+
+Requirements: **Node.js 22.12+** and npm (`.nvmrc` pins 22). Postgres is downloaded by `npm install` (the `embedded-postgres` package), so you don't need Docker or a local Postgres install.
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+cp .env.example .env.local          # then set BETTER_AUTH_SECRET (command is in the file)
+
+# terminal 1: local Postgres 17 on port 54329 (data kept in .pgdata/)
+npm run db:local
+
+# terminal 2
+npm run db:setup                    # apply migrations + seed 15 trips and 2 users
+npm run dev                         # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+### Test logins
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+| Role | Email | Password |
+|---|---|---|
+| Admin | `admin@dpv-demo.test` | `AdminDemo-2026` |
+| Viewer | `viewer@dpv-demo.test` | `ViewerDemo-2026` |
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+These are fictional demo accounts for local use. The seed reads the passwords from `SEED_ADMIN_PASSWORD` / `SEED_VIEWER_PASSWORD`, so you can change them in `.env.local` and run `npm run db:seed` again.
 
-## Learn More
+### Using Supabase (or any Postgres) instead
 
-To learn more about Next.js, take a look at the following resources:
+1. Create a Supabase project. Copy **Project Settings → Database → Connection string → Transaction pooler** (port `6543`).
+2. Put it in `.env.local` as `DATABASE_URL` (prepared statements are switched off automatically for port 6543, which the pooler requires).
+3. `npm run db:setup`, then `npm run dev`. You don't need `db:local`.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+### Environment variables
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+| Variable | Required | Purpose |
+|---|---|---|
+| `DATABASE_URL` | yes | Postgres connection string |
+| `BETTER_AUTH_SECRET` | yes | Secret for signing sessions (32+ random bytes) |
+| `BETTER_AUTH_URL` | yes | The app's base URL, e.g. `http://localhost:3000`. It must match the port you open in the browser |
+| `SEED_ADMIN_PASSWORD`, `SEED_VIEWER_PASSWORD` | for `db:seed` | Demo account passwords. Quote a value if it contains `#` |
+| `NEXT_PUBLIC_SHOW_DEMO_LOGINS` | no | `true` lists the demo emails on the login page |
 
-## Deploy on Vercel
+Only `.env.example` is committed. `.env*` files are git-ignored.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+### Commands
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+| Command | What it does |
+|---|---|
+| `npm run dev` | Dev server |
+| `npm run db:local` | Start embedded Postgres 17 on `:54329` |
+| `npm run db:generate` | Generate a SQL migration from `lib/db/schema.ts` |
+| `npm run db:migrate` | Apply migrations in `drizzle/` to `DATABASE_URL` |
+| `npm run db:seed` | Reset trips to the 15 seed trips; create or update the demo users |
+| `npm run db:setup` | `db:migrate` + `db:seed` |
+| `npm run test` | Vitest. Starts its own throwaway Postgres on `:54330`, so you don't need `db:local` |
+| `npm run verify` | lint + typecheck + tests + production build |
+
+---
+
+## What's in the app
+
+- **Trips** (`/trips`): list of trips (Trip ID, date, route, driver, passengers, revenue, operating cost, profit, status), newest first. Filter by status with URL-based tabs that show counts (`/trips?status=completed`). Admins get an **Add trip** dialog and a status dropdown on each row; viewers see read-only status badges.
+- **Dashboard** (`/dashboard`): total trips (with a scheduled/cancelled breakdown), completed trips, total revenue, total operating expenses and profit. **Money counts completed trips only.** Two charts, *revenue vs operating cost by route* (bar, with a data table under it) and *revenue by date* (line), both with hover tooltips.
+- **API** (all JSON, all need a session):
+
+| Method | Path | Admin | Viewer | Notes |
+|---|---|---|---|---|
+| GET | `/api/trips?status=` | ✓ | ✓ | Optional status filter |
+| POST | `/api/trips` | ✓ | 403 | Create a trip; returns 201 |
+| PATCH | `/api/trips/:id/status` | ✓ | 403 | `{ "status": "completed" }` |
+| GET | `/api/dashboard` | ✓ | ✓ | Summary + by-route + by-date |
+
+Errors always look like `{ "error": { "code", "message", "details"? } }`. For example, `POST /api/trips` with `"revenue": -5` returns **400** with `details.revenue = ["Revenue cannot be negative."]`, and an unknown status returns `"Status must be one of: scheduled, completed, cancelled."`. Full contract: [docs/03-api.md](docs/03-api.md).
+
+---
+
+## Technical summary
+
+### Architecture
+
+```
+Browser ─ server-rendered pages (read)  ─┐
+        ─ fetch('/api/…') (write)        ─┤
+proxy.ts: no session cookie → /login (UX only)
+                                          ▼
+app/(app)/*/page.tsx               app/api/*/route.ts
+  requirePageUser()                  handle() → requirePermission() → Zod .strict() parse
+              └──────────────┬───────────────┘
+                lib/trips/service.ts · lib/dashboard/service.ts   (only code that queries trips)
+                             ▼
+                Drizzle → PostgreSQL  (CHECK constraints, enum, numeric(12,2), RLS on)
+```
+
+- **One Next.js app** holds both the React UI and the Node.js API (route handlers). Pages read through the same service functions the API uses. All writes go through the API, so validation and permission checks happen in exactly one place.
+- **Authorization lives on the server.** Every route handler calls `requirePermission(request, "trip:create" | …)` before reading input. Roles map to permissions in one small table (`lib/auth/permissions.ts`), and an unknown role gets nothing. Hiding buttons in the UI is only a convenience.
+- **Validation happens twice.** Zod schemas (`lib/trips/validation.ts`) give clear per-field errors and reject unknown fields. Postgres `CHECK` constraints and the `trip_status` enum enforce the same rules underneath.
+- **Money is exact.** Values are stored as `numeric(12,2)`, summed in SQL with `filter (where status = 'completed')`, and sent as strings. JavaScript floats are used only to draw the charts.
+- **Trip IDs:** a UUID primary key for the API, plus a readable `TRP-0001` code generated by a Postgres sequence.
+- **Auth:** Better Auth email/password with sign-up disabled, sessions in Postgres, and the admin plugin's `role` field holding `admin` or `viewer`.
+- **Database portability:** the same migrations run on Supabase, on the embedded local Postgres, and on the throwaway test database.
+
+Folder map, environment details and design decisions: [docs/01-architecture.md](docs/01-architecture.md) and [docs/08-decisions.md](docs/08-decisions.md). Database schema: [`drizzle/0000_initial_schema.sql`](drizzle/0000_initial_schema.sql) (generated from [`lib/db/schema.ts`](lib/db/schema.ts)). Seed data: [`scripts/lib/seed.ts`](scripts/lib/seed.ts).
+
+### How I tested
+
+- **Automated tests: 47 Vitest tests against a real Postgres.** The test setup boots a fresh Postgres 17, runs the real migrations and seeds the real data. Tests then call the actual route handlers with real Better Auth session cookies. They cover:
+  - every endpoint returns 401 when signed out and 403 for a viewer's writes;
+  - validation errors (negative money, too many decimals, non-integer passengers, invalid status, impossible dates such as Feb 30, unknown fields, invalid JSON);
+  - 404 for unknown trip ids;
+  - the status filter;
+  - dashboard totals checked against values I worked out by hand from the seed ($8,090.00 revenue, $3,955.75 cost, $4,134.25 profit, plus per-route figures);
+  - money totals ignoring scheduled and cancelled trips until a trip becomes completed;
+  - sign-in for both demo users, a wrong password, and sign-up being blocked.
+- **Static checks:** ESLint, `tsc` in strict mode and `next build`, all run together by `npm run verify`.
+- **Manual pass over HTTP** using the dev server and curl as signed-out, Viewer and Admin users. This is how I found the dotenv `#` bug described below. Log: [docs/06-testing.md](docs/06-testing.md).
+
+### Using AI
+
+- **Tools:** Claude Code (Anthropic's Claude) in the terminal.
+- **What it helped with:**
+  - turning the brief into a requirements traceability matrix and a phased plan;
+  - writing the docs and the agent steering files (`AGENTS.md`, `CLAUDE.md`, `.claude/agents`, `.claude/skills`), so later AI work follows the same rules;
+  - scaffolding the project, the Drizzle schema and migration, the seed data, the API, the UI and the tests;
+  - checking that the dashboard totals in the seed add up.
+
+  I reviewed every change, and the steering files make the AI log its own mistakes in [docs/ai-log.md](docs/ai-log.md).
+- **Where the AI got it wrong:** it chose `AdminDemo#2026` as the demo password in `.env.example`. dotenv treats an unquoted `#` as the start of a comment, so the seed script quietly stored the password as `AdminDemo`, and signing in with the documented password failed. The automated tests passed anyway, because they set passwords directly in the Vitest config instead of going through dotenv. The manual curl walkthrough caught it. I confirmed it by printing the parsed value, changed the passwords to `-2026`, and added a "quote values that contain `#`" note to `.env.example`. Two smaller corrections are in the AI log: a dependency conflict, and a test that copied the code it was supposed to check.
+- **Testing before submission:** see *How I tested* above.
+
+### Known limitations
+
+- No editing or deleting trips other than changing their status; no pagination (fine for hundreds of trips, not thousands).
+- Any status can change to any other, and there's no history of who changed what (only `created_by` is stored).
+- No user management screen. Accounts come from the seed script.
+- The app connects to the database as its owner. Production should use a least-privilege role.
+- No browser end-to-end tests; the UI was checked by hand.
+- Light theme only. Times are calendar dates with no time zone.
+
+### What I'd improve with more time
+
+1. A `trip_status_history` table (who, when, from → to), and rules for which status changes are allowed.
+2. Edit and delete trips (admin only, soft delete), plus server-side pagination and sorting on the trips table.
+3. Date-range and route filters on the dashboard, a profit-by-route chart, and CSV export.
+4. Playwright end-to-end tests for the main flows, run in GitHub Actions with `npm run verify` on every PR.
+5. A user admin screen (invite, change role, deactivate) built on Better Auth's admin plugin.
+6. Deploy to Vercel + Supabase with a least-privilege database role, and rate limiting stored in the database.
+
+---
+
+## Project docs
+
+[`docs/`](docs/README.md) is the source of truth: overview and traceability matrix, architecture, data model, API, security, UI, testing, plan, decisions, assumptions and the AI log. [`AGENTS.md`](AGENTS.md) holds the rules for AI coding agents working in this repo.
