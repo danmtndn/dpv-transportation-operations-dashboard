@@ -13,6 +13,7 @@ import {
   timestamp,
   uuid,
 } from "drizzle-orm/pg-core";
+import { TRIP_STATUSES } from "../trips/types";
 
 // ── Better Auth (email/password + admin plugin). Matches the Drizzle schema
 // Better Auth 1.7 generates; RLS added so Supabase's REST keys see nothing.
@@ -109,7 +110,7 @@ export const accountRelations = relations(account, ({ one }) => ({
 
 // ── Trips
 
-export const TRIP_STATUSES = ["scheduled", "completed", "cancelled"] as const;
+export { TRIP_STATUSES };
 
 export const tripStatus = pgEnum("trip_status", TRIP_STATUSES);
 
