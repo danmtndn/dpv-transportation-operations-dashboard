@@ -1,9 +1,8 @@
 import type { NextConfig } from "next";
 
+// cacheComponents / partialPrefetching are off on purpose: every page is
+// per-user and per-request (docs/08-decisions.md, ADR-008).
 const nextConfig: NextConfig = {
-  /* config options here */
-  cacheComponents: true,
-  partialPrefetching: true,
   turbopack: {
     rules: {
       "*.css": {

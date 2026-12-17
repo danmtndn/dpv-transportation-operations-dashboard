@@ -1,26 +1,66 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  color-scheme: light;
+  --bg: #f5f6f8;
+  --surface: #ffffff;
+  --border: #dfe3e8;
+  --text: #1a1f26;
+  --text-muted: #5a6472;
+  --accent: #2c7a33;
+  --accent-hover: #23632a;
+  --accent-text: #ffffff;
+  --danger: #b42318;
+  --danger-bg: #fef1f0;
+  --focus: #1d5fd1;
+  --status-scheduled-bg: #e8f0fe;
+  --status-scheduled-text: #1c4fb8;
+  --status-completed-bg: #e6f4e8;
+  --status-completed-text: #1d6127;
+  --status-cancelled-bg: #eceef1;
+  --status-cancelled-text: #4a5361;
+  --series-1: #257de0;
+  --series-2: #f47230;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-border: var(--border);
+  --color-text: var(--text);
+  --color-muted: var(--text-muted);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-text: var(--accent-text);
+  --color-danger: var(--danger);
+  --color-danger-bg: var(--danger-bg);
+  --color-focus: var(--focus);
+  --color-scheduled-bg: var(--status-scheduled-bg);
+  --color-scheduled: var(--status-scheduled-text);
+  --color-completed-bg: var(--status-completed-bg);
+  --color-completed: var(--status-completed-text);
+  --color-cancelled-bg: var(--status-cancelled-bg);
+  --color-cancelled: var(--status-cancelled-text);
   --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+dialog::backdrop {
+  background: rgb(15 20 25 / 0.45);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    animation: none !important;
+  }
 }
