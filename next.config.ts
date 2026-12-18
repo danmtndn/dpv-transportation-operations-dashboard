@@ -9,7 +9,7 @@ const securityHeaders = [
 ];
 
 // cacheComponents / partialPrefetching are off on purpose: every page is
-// per-user and per-request (docs/08-decisions.md, ADR-008).
+// per-user and per-request, so there is no static shell worth prerendering.
 // The Content-Security-Policy is set per request in proxy.ts (it needs a nonce).
 const nextConfig: NextConfig = {
   poweredByHeader: false,

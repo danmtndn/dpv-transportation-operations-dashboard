@@ -18,7 +18,7 @@ import {
   signIn,
 } from "./support/helpers";
 
-// Regression tests for the attacks in docs/04-security.md (§ Attack test log).
+// Regression tests for the attacks in the README (Technical summary → Security testing).
 
 const newTrip = {
   date: "2026-12-28",

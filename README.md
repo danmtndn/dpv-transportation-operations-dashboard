@@ -11,6 +11,8 @@ A small internal tool for a transportation team: sign in, manage **trips**, and 
 Requirements: **Node.js 22.12+** and npm (`.nvmrc` pins 22). Postgres is downloaded by `npm install` (the `embedded-postgres` package), so you don't need Docker or a local Postgres install.
 
 ```bash
+git clone https://github.com/danmtndn/dpv-transportation-operations-dashboard.git
+cd dpv-transportation-operations-dashboard
 npm install
 cp .env.example .env.local          # then set BETTER_AUTH_SECRET (command is in the file)
 
@@ -77,7 +79,15 @@ Only `.env.example` is committed. `.env*` files are git-ignored.
 | PATCH | `/api/trips/:id/status` | ✓ | 403 | `{ "status": "completed" }` |
 | GET | `/api/dashboard` | ✓ | ✓ | Summary + by-route + by-date |
 
-Errors always look like `{ "error": { "code", "message", "details"? } }`. For example, `POST /api/trips` with `"revenue": -5` returns **400** with `details.revenue = ["Revenue cannot be negative."]`, and an unknown status returns `"Status must be one of: scheduled, completed, cancelled."`. Full contract: [docs/03-api.md](docs/03-api.md).
+Errors always look like `{ "error": { "code", "message", "details"? } }`. For example, `POST /api/trips` with `"revenue": -5` returns **400** with `details.revenue = ["Revenue cannot be negative."]`, and an unknown status returns `"Status must be one of: scheduled, completed, cancelled."`.
+
+| HTTP | `code` | When |
+|---|---|---|
+| 400 | `VALIDATION_ERROR` / `INVALID_JSON` | Bad body or query; `details` maps each field to its messages |
+| 401 | `UNAUTHENTICATED` | No valid session |
+| 403 | `FORBIDDEN` / `INVALID_ORIGIN` | Role lacks the permission / write from another origin |
+| 404 | `NOT_FOUND` | Unknown trip id |
+| 413 / 415 | `PAYLOAD_TOO_LARGE` / `UNSUPPORTED_MEDIA_TYPE` | Body over 16 KB / not `application/json` |
 
 ---
 
@@ -100,7 +110,7 @@ app/(app)/*/page.tsx               app/api/*/route.ts
 
 - **One Next.js app** holds both the React UI and the Node.js API (route handlers). Pages read through the same service functions the API uses. All writes go through the API, so validation and permission checks happen in exactly one place.
 - **Authorization lives on the server.** Every route handler calls `requirePermission(request, "trip:create" | …)` before reading input, and every page calls `requirePagePermission(…)`. Roles map to permissions in one small table (`lib/auth/permissions.ts`), and an unknown role gets nothing. Hiding buttons in the UI is only a convenience.
-- **Hardened against common attacks** (details and before/after results in [docs/04-security.md](docs/04-security.md)):
+- **Hardened against common attacks** (results under *Security testing* below):
   - writes must come from the app's own origin as JSON of 16 KB or less (CSRF);
   - sign-in is limited per IP and per account (brute force);
   - neither role can use Better Auth's user-management endpoints;
@@ -112,7 +122,7 @@ app/(app)/*/page.tsx               app/api/*/route.ts
 - **Auth:** Better Auth email/password with sign-up disabled, sessions in Postgres, and the admin plugin's `role` field holding `admin` or `viewer`.
 - **Database portability:** the same migrations run on Supabase, on the embedded local Postgres, and on the throwaway test database.
 
-Folder map, environment details and design decisions: [docs/01-architecture.md](docs/01-architecture.md) and [docs/08-decisions.md](docs/08-decisions.md). Database schema: [`drizzle/0000_initial_schema.sql`](drizzle/0000_initial_schema.sql) (generated from [`lib/db/schema.ts`](lib/db/schema.ts)). Seed data: [`scripts/lib/seed.ts`](scripts/lib/seed.ts).
+Database schema: [`drizzle/`](drizzle/) migrations (generated from [`lib/db/schema.ts`](lib/db/schema.ts)). Seed data: [`scripts/lib/seed.ts`](scripts/lib/seed.ts).
 
 ### How I tested
 
@@ -126,21 +136,47 @@ Folder map, environment details and design decisions: [docs/01-architecture.md](
   - sign-in for both demo users, a wrong password, and sign-up being blocked;
   - security regressions: Better Auth admin endpoints refused for both roles, cross-origin and `text/plain` writes refused, oversized bodies, `__proto__`/`constructor` keys, account lockout after 5 attempts, the production secret guard and database TLS.
 - **Static checks:** ESLint, `tsc` in strict mode and `next build`, all run together by `npm run verify`.
-- **Manual pass over HTTP** using the dev server and curl as signed-out, Viewer and Admin users. This is how I found the dotenv `#` bug described below. Log: [docs/06-testing.md](docs/06-testing.md).
-- **Attack pass** against a production build: about 50 attempts at authentication, session, role, CSRF, injection, XSS and header weaknesses, first with curl, then in headless Chromium (login, adding a trip and changing status through the real UI under the CSP, stored XSS payloads, framing). It found five real issues, which are now fixed and covered by tests. See the table in [docs/04-security.md](docs/04-security.md).
+- **Manual pass over HTTP** using the dev server and curl as signed-out, Viewer and Admin users. This is how I found the dotenv `#` bug described below.
+- **Attack pass** against a production build: about 50 attempts at authentication, session, role, CSRF, injection, XSS and header weaknesses, first with curl, then in headless Chromium (login, adding a trip and changing status through the real UI under the CSP, stored XSS payloads, framing). It found five real issues, which are now fixed and covered by tests (see *Security testing*).
+- **Visual pass** with headless-browser screenshots at 1280px and 375px. It caught number columns running together in the route table.
 
 ### Using AI
 
 - **Tools:** Claude Code (Anthropic's Claude) in the terminal.
 - **What it helped with:**
   - turning the brief into a requirements traceability matrix and a phased plan;
-  - writing the docs and the agent steering files (`AGENTS.md`, `CLAUDE.md`, `.claude/agents`, `.claude/skills`), so later AI work follows the same rules;
+  - writing design notes and a set of project rules for the AI agent (server-side checks, exact money, docs updated with code), so its output stayed consistent;
   - scaffolding the project, the Drizzle schema and migration, the seed data, the API, the UI and the tests;
   - checking that the dashboard totals in the seed add up.
 
-  I reviewed every change, and the steering files make the AI log its own mistakes in [docs/ai-log.md](docs/ai-log.md).
-- **Where the AI got it wrong:** it chose `AdminDemo#2026` as the demo password in `.env.example`. dotenv treats an unquoted `#` as the start of a comment, so the seed script quietly stored the password as `AdminDemo`, and signing in with the documented password failed. The automated tests passed anyway, because they set passwords directly in the Vitest config instead of going through dotenv. The manual curl walkthrough caught it. I confirmed it by printing the parsed value, changed the passwords to `-2026`, and added a "quote values that contain `#`" note to `.env.example`. The attack pass caught two more AI mistakes: it had copied Better Auth's example Admin role, which quietly granted every user-management power (impersonation, password resets), and its error helper crashed on a `?constructor=1` query. Both are fixed and tested. All of these are in the AI log, along with a dependency conflict and a test that copied the code it was supposed to check.
+  - running the security attack pass and the headless-browser checks.
+
+  I reviewed every change, and the project rules make the AI record each of its own mistakes and the fix.
+- **Where the AI got it wrong:** it chose `AdminDemo#2026` as the demo password in `.env.example`. dotenv treats an unquoted `#` as the start of a comment, so the seed script quietly stored the password as `AdminDemo`, and signing in with the documented password failed. The automated tests passed anyway, because they set passwords directly in the Vitest config instead of going through dotenv. The manual curl walkthrough caught it. I confirmed it by printing the parsed value, changed the passwords to `-2026`, and added a "quote values that contain `#`" note to `.env.example`. The attack pass caught two more AI mistakes: it had copied Better Auth's example Admin role, which quietly granted every user-management power (impersonation, password resets), and its error helper crashed on a `?constructor=1` query. Both are fixed and tested. Two smaller ones: a dependency conflict, and a test that copied the code it was supposed to check.
 - **Testing before submission:** see *How I tested* above.
+
+### Security testing
+
+An attack pass against a production build (`next start`), first with curl and then in headless Chromium. Each fix has a regression test in [`tests/security.test.ts`](tests/security.test.ts).
+
+| Attack | Before | After |
+|---|---|---|
+| Admin session calls Better Auth's `admin/list-users`, `impersonate-user`, `set-user-password` | allowed | 403 for every role |
+| Cross-origin `POST`/`PATCH` with the Admin cookie, `text/plain` body | accepted | 403 `INVALID_ORIGIN` / 415 |
+| Password guessing with a rotating `X-Forwarded-For` | never blocked | locked after 5 attempts per account (15 min) |
+| `GET /api/trips?constructor=1`, `__proto__` keys in a body | 500 | 400 |
+| Security headers | none | nonce CSP, `X-Frame-Options`, `nosniff`, Referrer and Permissions policies, HSTS |
+| Signed-in user with no role opens the pages | data shown | `/no-access` |
+| 2 MB body, remote DB without TLS, placeholder secret in production, login submitted before hydration | accepted | 413, TLS required, refuses to start, POST only |
+
+Already blocked, and still blocked:
+- no session, forged cookies and replaying a cookie after sign-out;
+- sign-up, and a Viewer writing data or setting their own role;
+- SQL injection in the filter, the trip ID and the email;
+- extra fields such as `createdBy`, and an open redirect through `callbackURL`;
+- `Host` header injection;
+- stored XSS in the route and driver name (rendered as text);
+- user enumeration through the login error.
 
 ### Known limitations
 
@@ -160,9 +196,3 @@ Folder map, environment details and design decisions: [docs/01-architecture.md](
 4. Playwright end-to-end tests for the main flows, run in GitHub Actions with `npm run verify` on every PR.
 5. A user admin screen (invite, change role, deactivate) built on Better Auth's admin plugin, granting the Admin role only the plugin permissions that screen needs.
 6. Deploy to Vercel + Supabase with a least-privilege database role, and an audit log of sign-ins and status changes.
-
----
-
-## Project docs
-
-[`docs/`](docs/README.md) is the source of truth: overview and traceability matrix, architecture, data model, API, security, UI, testing, plan, decisions, assumptions and the AI log. [`AGENTS.md`](AGENTS.md) holds the rules for AI coding agents working in this repo.
