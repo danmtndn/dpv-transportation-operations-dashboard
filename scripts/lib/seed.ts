@@ -45,6 +45,29 @@ export interface SeedUser {
   password: string;
 }
 
+/** The example passwords are public (README, .env.example): fine on a laptop, never on a shared database. */
+export const PUBLISHED_EXAMPLE_PASSWORDS = new Set(["AdminDemo-2026", "ViewerDemo-2026"]);
+const LOCAL_DB_HOSTS = new Set(["localhost", "127.0.0.1", "::1", "[::1]"]);
+const MIN_REMOTE_PASSWORD_LENGTH = 12;
+
+export function assertSafeSeedPasswords(databaseUrl: string | undefined, passwords: string[]): void {
+  let host = "";
+  try {
+    host = databaseUrl ? new URL(databaseUrl).hostname : "";
+  } catch {
+    // An unparsable URL is treated as remote: the strict rule applies.
+  }
+  if (LOCAL_DB_HOSTS.has(host)) return;
+  for (const password of passwords) {
+    if (PUBLISHED_EXAMPLE_PASSWORDS.has(password) || password.length < MIN_REMOTE_PASSWORD_LENGTH) {
+      throw new Error(
+        `Refusing to seed a non-local database with the example passwords or one shorter than ${MIN_REMOTE_PASSWORD_LENGTH} characters. ` +
+          "Set unique SEED_ADMIN_PASSWORD and SEED_VIEWER_PASSWORD values first.",
+      );
+    }
+  }
+}
+
 export function seedUsersFromEnv(env: NodeJS.ProcessEnv = process.env): SeedUser[] {
   const adminPassword = env.SEED_ADMIN_PASSWORD;
   const viewerPassword = env.SEED_VIEWER_PASSWORD;
@@ -53,6 +76,7 @@ export function seedUsersFromEnv(env: NodeJS.ProcessEnv = process.env): SeedUser
       "Set SEED_ADMIN_PASSWORD and SEED_VIEWER_PASSWORD (see .env.example) before seeding.",
     );
   }
+  assertSafeSeedPasswords(env.DATABASE_URL, [adminPassword, viewerPassword]);
   return [
     { email: "admin@dpv-demo.test", name: "Demo Admin", role: "admin", password: adminPassword },
     { email: "viewer@dpv-demo.test", name: "Demo Viewer", role: "viewer", password: viewerPassword },
@@ -127,15 +151,24 @@ export async function seedDatabase(url: string, users: SeedUser[]) {
       await tx.delete(schema.rateLimit);
       await tx.execute(sql`alter sequence trip_code_seq restart with 1`);
       for (const trip of SEED_TRIPS) {
-        await tx.insert(schema.trips).values({
-          tripDate: trip.date,
-          route: trip.route,
-          driverName: trip.driverName,
-          passengers: trip.passengers,
-          revenue: trip.revenue,
-          operatingCost: trip.operatingCost,
-          status: trip.status,
-          createdBy: admin?.id ?? null,
+        const [row] = await tx
+          .insert(schema.trips)
+          .values({
+            tripDate: trip.date,
+            route: trip.route,
+            driverName: trip.driverName,
+            passengers: trip.passengers,
+            revenue: trip.revenue,
+            operatingCost: trip.operatingCost,
+            status: trip.status,
+            createdBy: admin?.id ?? null,
+          })
+          .returning({ id: schema.trips.id, status: schema.trips.status });
+        await tx.insert(schema.tripStatusHistory).values({
+          tripId: row.id,
+          fromStatus: null,
+          toStatus: row.status,
+          changedBy: admin?.id ?? null,
         });
       }
     });

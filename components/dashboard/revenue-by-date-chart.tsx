@@ -3,11 +3,13 @@
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import type { DateBreakdown } from "@/lib/dashboard/service";
 import { formatDate, formatShortDate, formatUsd, formatUsdCompact } from "@/lib/format";
+import { useReducedMotion } from "@/lib/use-reduced-motion";
 import { ChartTooltip } from "./chart-tooltip";
 
 const REVENUE = "var(--series-1)";
 
 export function RevenueByDateChart({ data }: { data: DateBreakdown[] }) {
+  const reduced = useReducedMotion();
   const rows = data.map((row) => ({
     date: row.date,
     revenue: Number(row.revenue),
@@ -16,7 +18,7 @@ export function RevenueByDateChart({ data }: { data: DateBreakdown[] }) {
   }));
 
   if (rows.length === 0) {
-    return <p className="mt-4 text-sm text-muted">No completed trips yet.</p>;
+    return <p className="mt-4 text-sm text-muted">No completed trips in this view.</p>;
   }
 
   const summary = data.map((row) => `${formatDate(row.date)}: ${formatUsd(row.revenue)}`).join("; ");
@@ -65,7 +67,9 @@ export function RevenueByDateChart({ data }: { data: DateBreakdown[] }) {
               stroke={REVENUE}
               strokeWidth={2}
               dot={{ r: 4, fill: REVENUE, stroke: "var(--surface)", strokeWidth: 2 }}
-              activeDot={{ r: 5, stroke: "var(--surface)", strokeWidth: 2 }}
+              activeDot={{ r: 6, stroke: "var(--surface)", strokeWidth: 2 }}
+              isAnimationActive={!reduced}
+              animationDuration={900}
             />
           </LineChart>
         </ResponsiveContainer>

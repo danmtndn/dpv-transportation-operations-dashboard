@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { toFieldErrors } from "@/lib/api/errors";
-import { createTripSchema, listTripsQuerySchema, updateStatusSchema } from "@/lib/trips/validation";
+import {
+  createTripSchema,
+  dashboardQuerySchema,
+  listTripsQuerySchema,
+  updateStatusSchema,
+  updateTripSchema,
+} from "@/lib/trips/validation";
 
 const valid = {
   date: "2026-12-20",
@@ -75,10 +81,89 @@ describe("updateStatusSchema", () => {
 });
 
 describe("listTripsQuerySchema", () => {
-  it("allows an optional status and nothing else", () => {
-    expect(listTripsQuerySchema.parse({})).toEqual({});
-    expect(listTripsQuerySchema.parse({ status: "completed" })).toEqual({ status: "completed" });
-    expect(listTripsQuerySchema.safeParse({ status: "all" }).success).toBe(false);
-    expect(listTripsQuerySchema.safeParse({ sort: "date" }).success).toBe(false);
+  const defaults = { sort: "date", order: "desc", page: 1, pageSize: 20 };
+
+  it("fills in sort, order and paging defaults", () => {
+    expect(listTripsQuerySchema.parse({})).toEqual(defaults);
+    expect(listTripsQuerySchema.parse({ status: "completed" })).toEqual({ ...defaults, status: "completed" });
+  });
+
+  it("treats blank values from HTML forms as not set", () => {
+    expect(listTripsQuerySchema.parse({ status: "", route: "", from: "", to: "", page: "" })).toEqual(defaults);
+  });
+
+  it("parses paging and sorting", () => {
+    expect(listTripsQuerySchema.parse({ page: "3", pageSize: "50", sort: "profit", order: "asc" })).toMatchObject({
+      page: 3,
+      pageSize: 50,
+      sort: "profit",
+      order: "asc",
+    });
+  });
+
+  it.each([
+    [{ status: "all" }, "status"],
+    [{ page: "0" }, "page"],
+    [{ page: "-1" }, "page"],
+    [{ page: "1.5" }, "page"],
+    [{ page: "abc" }, "page"],
+    [{ pageSize: "101" }, "pageSize"],
+    [{ sort: "password" }, "sort"],
+    [{ order: "sideways" }, "order"],
+    [{ from: "2026-02-30" }, "from"],
+    [{ from: "2026-12-10", to: "2026-12-01" }, "to"],
+    [{ limit: "5" }, "_form"],
+  ])("rejects %j", (query, field) => {
+    const result = listTripsQuerySchema.safeParse(query);
+    expect(result.success).toBe(false);
+    if (!result.success) expect(Object.keys(toFieldErrors(result.error))).toContain(field === "_form" ? "limit" : field);
+  });
+});
+
+describe("updateTripSchema", () => {
+  it("accepts any subset of the editable fields and normalises money", () => {
+    expect(updateTripSchema.parse({ revenue: 12.5 })).toEqual({ revenue: "12.50" });
+    expect(updateTripSchema.parse({ route: "  Route Z  ", passengers: 3 })).toEqual({ route: "Route Z", passengers: 3 });
+  });
+
+  it("rejects an empty edit", () => {
+    const result = updateTripSchema.safeParse({});
+    expect(result.success).toBe(false);
+    if (!result.success) expect(toFieldErrors(result.error)._form).toEqual(["Provide at least one field to change."]);
+  });
+
+  it("points status changes to the status endpoint", () => {
+    const result = updateTripSchema.safeParse({ status: "completed" });
+    expect(result.success).toBe(false);
+    if (!result.success) expect(toFieldErrors(result.error).status[0]).toMatch(/PATCH \/api\/trips\/:id\/status/);
+  });
+
+  it("applies the same rules as create", () => {
+    const result = updateTripSchema.safeParse({ revenue: -1, passengers: 501, driverName: " ", id: "x" });
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      expect(toFieldErrors(result.error)).toMatchObject({
+        revenue: ["Revenue cannot be negative."],
+        passengers: ["Passengers must be 500 or fewer."],
+        driverName: ["Driver name is required."],
+        id: ["Unknown field."],
+      });
+    }
+  });
+});
+
+describe("dashboardQuerySchema", () => {
+  it("accepts route and date range, blank meaning all", () => {
+    expect(dashboardQuerySchema.parse({ route: "", from: "", to: "" })).toEqual({});
+    expect(dashboardQuerySchema.parse({ route: "Route A", from: "2026-12-01", to: "2026-12-01" })).toEqual({
+      route: "Route A",
+      from: "2026-12-01",
+      to: "2026-12-01",
+    });
+  });
+
+  it("rejects a reversed range and unknown keys", () => {
+    expect(dashboardQuerySchema.safeParse({ from: "2026-12-02", to: "2026-12-01" }).success).toBe(false);
+    expect(dashboardQuerySchema.safeParse({ status: "completed" }).success).toBe(false);
   });
 });

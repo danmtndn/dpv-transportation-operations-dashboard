@@ -3,12 +3,14 @@
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import type { RouteBreakdown } from "@/lib/dashboard/service";
 import { formatUsd, formatUsdCompact } from "@/lib/format";
+import { useReducedMotion } from "@/lib/use-reduced-motion";
 import { ChartTooltip } from "./chart-tooltip";
 
 const REVENUE = "var(--series-1)";
 const COST = "var(--series-2)";
 
 export function RevenueByRouteChart({ data }: { data: RouteBreakdown[] }) {
+  const reduced = useReducedMotion();
   const rows = data.map((row) => ({
     route: row.route,
     revenue: Number(row.revenue),
@@ -35,7 +37,7 @@ export function RevenueByRouteChart({ data }: { data: RouteBreakdown[] }) {
               tick={{ fill: "var(--text-muted)", fontSize: 12 }}
             />
             <Tooltip
-              cursor={{ fill: "var(--bg)" }}
+              cursor={{ fill: "var(--row-hover)" }}
               content={({ active, payload, label }) =>
                 active && payload?.length ? (
                   <ChartTooltip
@@ -49,9 +51,15 @@ export function RevenueByRouteChart({ data }: { data: RouteBreakdown[] }) {
                 ) : null
               }
             />
-            <Legend iconType="square" iconSize={10} wrapperStyle={{ fontSize: 12, color: "var(--text)" }} />
-            <Bar dataKey="revenue" name="Revenue" fill={REVENUE} radius={[4, 4, 0, 0]} maxBarSize={36} />
-            <Bar dataKey="operatingCost" name="Operating cost" fill={COST} radius={[4, 4, 0, 0]} maxBarSize={36} />
+            <Legend
+              iconType="square"
+              iconSize={10}
+              itemSorter={null}
+              wrapperStyle={{ fontSize: 12 }}
+              formatter={(value) => <span style={{ color: "var(--text)" }}>{value}</span>}
+            />
+            <Bar dataKey="revenue" name="Revenue" fill={REVENUE} radius={[4, 4, 0, 0]} maxBarSize={36} isAnimationActive={!reduced} animationDuration={700} />
+            <Bar dataKey="operatingCost" name="Operating cost" fill={COST} radius={[4, 4, 0, 0]} maxBarSize={36} isAnimationActive={!reduced} animationDuration={700} animationBegin={120} />
           </BarChart>
         </ResponsiveContainer>
       </div>

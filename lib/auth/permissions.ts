@@ -6,6 +6,8 @@ export const PERMISSIONS = [
   "trip:read",
   "trip:create",
   "trip:update-status",
+  "trip:update",
+  "trip:delete",
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 

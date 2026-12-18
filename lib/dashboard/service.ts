@@ -1,7 +1,9 @@
 import "server-only";
-import { asc, eq, sql } from "drizzle-orm";
+import { and, asc, eq, sql } from "drizzle-orm";
 import { getDb } from "@/lib/db";
 import { trips } from "@/lib/db/schema";
+import { tripFilterWhere } from "@/lib/trips/service";
+import type { DashboardFilter } from "@/lib/trips/validation";
 
 export interface DashboardSummary {
   totalTrips: number;
@@ -46,8 +48,10 @@ const moneyColumns = {
   profit: asMoney(sql`${completedSum(trips.revenue)} - ${completedSum(trips.operatingCost)}`),
 };
 
-export async function getDashboardData(): Promise<DashboardData> {
+/** Every figure honours the same filter: live trips, optional route and date range. */
+export async function getDashboardData(filter: DashboardFilter = {}): Promise<DashboardData> {
   const db = getDb();
+  const where = tripFilterWhere(filter);
 
   const [summaryRow] = await db
     .select({
@@ -57,7 +61,8 @@ export async function getDashboardData(): Promise<DashboardData> {
       cancelledTrips: sql<number>`(count(*) filter (where ${trips.status} = 'cancelled'))::int`,
       ...moneyColumns,
     })
-    .from(trips);
+    .from(trips)
+    .where(where);
 
   const byRoute = await db
     .select({
@@ -66,13 +71,14 @@ export async function getDashboardData(): Promise<DashboardData> {
       ...moneyColumns,
     })
     .from(trips)
+    .where(where)
     .groupBy(trips.route)
     .orderBy(asc(trips.route));
 
   const byDate = await db
     .select({ date: trips.tripDate, ...moneyColumns })
     .from(trips)
-    .where(eq(trips.status, "completed"))
+    .where(and(where, eq(trips.status, "completed")))
     .groupBy(trips.tripDate)
     .orderBy(asc(trips.tripDate));
 

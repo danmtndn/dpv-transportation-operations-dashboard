@@ -155,10 +155,15 @@ export const trips = pgTable(
       .defaultNow()
       .$onUpdate(() => new Date())
       .notNull(),
+    // Soft delete: the row is kept for audit, but every read filters it out.
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
+    deletedBy: text("deleted_by").references(() => user.id, { onDelete: "set null" }),
   },
   (table) => [
     index("trips_status_idx").on(table.status),
     index("trips_trip_date_idx").on(table.tripDate),
+    index("trips_route_idx").on(table.route),
+    index("trips_deleted_at_idx").on(table.deletedAt),
     check("trips_route_length", sql`char_length(trim(${table.route})) between 1 and 80`),
     check(
       "trips_driver_name_length",
@@ -171,4 +176,27 @@ export const trips = pgTable(
 ).enableRLS();
 
 export type TripRow = typeof trips.$inferSelect;
+
+// One row per status change, including the initial status when a trip is
+// created (from_status null). Written in the same transaction as the change.
+export const tripStatusHistory = pgTable(
+  "trip_status_history",
+  {
+    id: bigint("id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+    tripId: uuid("trip_id")
+      .notNull()
+      .references(() => trips.id, { onDelete: "cascade" }),
+    fromStatus: tripStatus("from_status"),
+    toStatus: tripStatus("to_status").notNull(),
+    changedBy: text("changed_by").references(() => user.id, { onDelete: "set null" }),
+    changedAt: timestamp("changed_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    index("trip_status_history_trip_idx").on(table.tripId, table.id),
+    check(
+      "trip_status_history_changes_status",
+      sql`${table.fromStatus} is distinct from ${table.toStatus}`,
+    ),
+  ],
+).enableRLS();
 export type NewTripRow = typeof trips.$inferInsert;

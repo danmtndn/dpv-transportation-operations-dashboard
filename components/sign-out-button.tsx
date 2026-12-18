@@ -9,6 +9,7 @@ export function SignOutButton() {
   return (
     <Button
       variant="ghost"
+      className="text-header-muted hover:bg-white/10 hover:text-header-text"
       onClick={async () => {
         await authClient.signOut();
         router.replace("/login");

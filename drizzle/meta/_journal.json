@@ -15,6 +15,13 @@
       "when": 1797603998228,
       "tag": "0001_security_hardening",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797613770479,
+      "tag": "0002_trip_history_soft_delete",
+      "breakpoints": true
     }
   ]
 }

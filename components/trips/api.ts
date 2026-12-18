@@ -2,16 +2,19 @@ export interface ApiErrorBody {
   error: { code: string; message: string; details?: Record<string, string[]> };
 }
 
-export async function sendJson<T>(url: string, method: string, body: unknown): Promise<
+/** JSON request to our API. `body` is optional (DELETE); a 204 resolves with `data: null`. */
+export async function sendJson<T>(url: string, method: string, body?: unknown): Promise<
   { ok: true; data: T } | { ok: false; error: ApiErrorBody["error"] }
 > {
   try {
     const response = await fetch(url, {
       method,
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(body),
+      ...(body !== undefined && {
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(body),
+      }),
     });
-    const json = await response.json().catch(() => null);
+    const json = response.status === 204 ? null : await response.json().catch(() => null);
     if (response.ok) return { ok: true, data: json as T };
     return {
       ok: false,

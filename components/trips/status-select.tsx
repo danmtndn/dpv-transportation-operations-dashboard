@@ -2,28 +2,34 @@
 
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { STATUS_LABELS, TRIP_STATUSES, isTripStatus, type TripStatus } from "@/lib/trips/types";
+import { allowedNextStatuses } from "@/lib/trips/transitions";
+import { STATUS_LABELS, isTripStatus, type TripStatus } from "@/lib/trips/types";
 import { sendJson } from "./api";
+import { StatusBadge } from "./status-badge";
 
+/** Offers only the changes the rules allow; a final status (completed) shows as a badge. */
 export function StatusSelect({ tripId, tripCode, status }: { tripId: string; tripCode: string; status: TripStatus }) {
   const router = useRouter();
   const [value, setValue] = useState(status);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [, startTransition] = useTransition();
+  const next = allowedNextStatuses(value);
 
-  async function onChange(next: string) {
-    if (!isTripStatus(next) || next === value) return;
+  if (next.length === 0 && !error) return <StatusBadge status={value} />;
+
+  async function onChange(choice: string) {
+    if (!isTripStatus(choice) || choice === value) return;
     const previous = value;
-    setValue(next);
+    setValue(choice);
     setSaving(true);
     setError(null);
-    const result = await sendJson(`/api/trips/${tripId}/status`, "PATCH", { status: next });
+    const result = await sendJson(`/api/trips/${tripId}/status`, "PATCH", { status: choice });
     setSaving(false);
     if (!result.ok) {
       setValue(previous);
       setError(result.error.message);
-      if (result.error.code === "UNAUTHENTICATED") router.refresh();
+      if (result.error.code === "UNAUTHENTICATED" || result.error.code === "INVALID_TRANSITION") router.refresh();
       return;
     }
     startTransition(() => router.refresh());
@@ -38,11 +44,11 @@ export function StatusSelect({ tripId, tripCode, status }: { tripId: string; tri
         value={value}
         disabled={saving}
         onChange={(event) => onChange(event.target.value)}
-        className="h-8 rounded-md border border-border bg-surface px-2 text-sm disabled:opacity-60"
+        className="h-8 rounded-md border border-border bg-surface px-2 text-sm text-text disabled:opacity-60"
       >
-        {TRIP_STATUSES.map((option) => (
+        {[value, ...next].map((option) => (
           <option key={option} value={option}>
-            {STATUS_LABELS[option]}
+            {option === value ? STATUS_LABELS[option] : `→ ${STATUS_LABELS[option]}`}
           </option>
         ))}
       </select>

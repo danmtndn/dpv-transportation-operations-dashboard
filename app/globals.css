@@ -1,40 +1,132 @@
 @import "tailwindcss";
 
+/*
+ * Design tokens. Light is the default; dark applies with the `dark` class
+ * (chosen in the header) or, with no choice saved, the OS preference.
+ * Look: black header/footer bands with a cyan glow line, green accents and a
+ * faint network map behind the content. Chart colours were checked for
+ * colour-blind separation and contrast against each theme's surface.
+ */
 :root {
   color-scheme: light;
-  --bg: #f5f6f8;
+  --bg: #f4f6f5;
   --surface: #ffffff;
-  --border: #dfe3e8;
-  --text: #1a1f26;
-  --text-muted: #5a6472;
-  --accent: #2c7a33;
-  --accent-hover: #23632a;
+  --surface-raised: #ffffff;
+  --border: #dde3e0;
+  --text: #121816;
+  --text-muted: #56615c;
+  --accent: #2f7a1f;
+  --accent-hover: #256216;
   --accent-text: #ffffff;
+  --brand-green: #6fae2f;
+  --glow: #2fd8de;
   --danger: #b42318;
   --danger-bg: #fef1f0;
-  --focus: #1d5fd1;
-  --status-scheduled-bg: #e8f0fe;
-  --status-scheduled-text: #1c4fb8;
-  --status-completed-bg: #e6f4e8;
-  --status-completed-text: #1d6127;
-  --status-cancelled-bg: #eceef1;
-  --status-cancelled-text: #4a5361;
-  --series-1: #257de0;
-  --series-2: #f47230;
+  --focus: #1176c9;
+  --header: #0b0e0d;
+  --header-text: #f4f7f5;
+  --header-muted: #9fb0a8;
+  --row-hover: #f2f7ef;
+  --network-ink: rgb(18 40 32 / 0.07);
+  --status-scheduled-bg: #e4f3f7;
+  --status-scheduled-text: #0b5b6b;
+  --status-completed-bg: #e8f4df;
+  --status-completed-text: #2d6418;
+  --status-cancelled-bg: #eceeed;
+  --status-cancelled-text: #4b5450;
+  --series-1: #0e8fa3; /* revenue */
+  --series-2: #e8682a; /* operating cost */
+  --series-profit: #4d8f27;
+  --shadow-card: 0 1px 2px rgb(16 24 20 / 0.06), 0 4px 16px -8px rgb(16 24 20 / 0.12);
+}
+
+:root.dark {
+  color-scheme: dark;
+  --bg: #0c1013;
+  --surface: #151b20;
+  --surface-raised: #1a2228;
+  --border: #26313a;
+  --text: #e8eeeb;
+  --text-muted: #9aa8a2;
+  --accent: #7cb944;
+  --accent-hover: #8fc95a;
+  --accent-text: #0b0e0d;
+  --brand-green: #86c24b;
+  --glow: #38e3e8;
+  --danger: #ff8a80;
+  --danger-bg: #3a1714;
+  --focus: #5cc8ff;
+  --header: #050707;
+  --header-text: #eef3f1;
+  --header-muted: #8ea099;
+  --row-hover: #1b2429;
+  --network-ink: rgb(56 227 232 / 0.06);
+  --status-scheduled-bg: #0f3640;
+  --status-scheduled-text: #8fe3ef;
+  --status-completed-bg: #1f3a14;
+  --status-completed-text: #b5e38c;
+  --status-cancelled-bg: #262d31;
+  --status-cancelled-text: #b4bfba;
+  --series-1: #1fa6ba;
+  --series-2: #e8733b;
+  --series-profit: #78ad3f;
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.4), 0 8px 24px -12px rgb(0 0 0 / 0.6);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not(.light) {
+    color-scheme: dark;
+    --bg: #0c1013;
+    --surface: #151b20;
+    --surface-raised: #1a2228;
+    --border: #26313a;
+    --text: #e8eeeb;
+    --text-muted: #9aa8a2;
+    --accent: #7cb944;
+    --accent-hover: #8fc95a;
+    --accent-text: #0b0e0d;
+    --brand-green: #86c24b;
+    --glow: #38e3e8;
+    --danger: #ff8a80;
+    --danger-bg: #3a1714;
+    --focus: #5cc8ff;
+    --header: #050707;
+    --header-text: #eef3f1;
+    --header-muted: #8ea099;
+    --row-hover: #1b2429;
+    --network-ink: rgb(56 227 232 / 0.06);
+    --status-scheduled-bg: #0f3640;
+    --status-scheduled-text: #8fe3ef;
+    --status-completed-bg: #1f3a14;
+    --status-completed-text: #b5e38c;
+    --status-cancelled-bg: #262d31;
+    --status-cancelled-text: #b4bfba;
+    --series-1: #1fa6ba;
+    --series-2: #e8733b;
+    --series-profit: #78ad3f;
+    --shadow-card: 0 1px 2px rgb(0 0 0 / 0.4), 0 8px 24px -12px rgb(0 0 0 / 0.6);
+  }
 }
 
 @theme inline {
   --color-bg: var(--bg);
   --color-surface: var(--surface);
+  --color-surface-raised: var(--surface-raised);
   --color-border: var(--border);
   --color-text: var(--text);
   --color-muted: var(--text-muted);
   --color-accent: var(--accent);
   --color-accent-hover: var(--accent-hover);
   --color-accent-text: var(--accent-text);
+  --color-brand-green: var(--brand-green);
+  --color-glow: var(--glow);
   --color-danger: var(--danger);
   --color-danger-bg: var(--danger-bg);
   --color-focus: var(--focus);
+  --color-header: var(--header);
+  --color-header-text: var(--header-text);
+  --color-header-muted: var(--header-muted);
+  --color-row-hover: var(--row-hover);
   --color-scheduled-bg: var(--status-scheduled-bg);
   --color-scheduled: var(--status-scheduled-text);
   --color-completed-bg: var(--status-completed-bg);
@@ -42,11 +134,15 @@
   --color-cancelled-bg: var(--status-cancelled-bg);
   --color-cancelled: var(--status-cancelled-text);
   --font-sans: var(--font-geist-sans);
+  --shadow-card: var(--shadow-card);
 }
+
+@custom-variant dark (&:where(.dark, .dark *));
 
 body {
   background: var(--bg);
   color: var(--text);
+  transition: background-color 200ms ease, color 200ms ease;
 }
 
 :focus-visible {
@@ -55,11 +151,88 @@ body {
 }
 
 dialog::backdrop {
-  background: rgb(15 20 25 / 0.45);
+  background: rgb(5 8 7 / 0.6);
+  backdrop-filter: blur(2px);
+}
+
+dialog[open] {
+  animation: dialog-in 180ms ease-out;
+}
+
+/* Faint network map behind the page content. */
+.network-bg {
+  position: relative;
+  isolation: isolate;
+}
+.network-bg::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--network-ink);
+  mask: url("/network.svg") repeat 0 0 / 640px 420px;
+  pointer-events: none;
+}
+
+/* The cyan line under the header and above the footer, with a slow shimmer. */
+.glow-line {
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--glow) 20%, color-mix(in oklab, var(--glow) 40%, white) 50%, var(--glow) 80%, transparent);
+  background-size: 200% 100%;
+  box-shadow: 0 0 12px 1px color-mix(in oklab, var(--glow) 70%, transparent);
+  animation: glow-shimmer 8s linear infinite;
+}
+
+/* Cards and sections rise in, staggered by --i. */
+.rise-in {
+  animation: rise-in 520ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  animation-delay: calc(var(--i, 0) * 70ms);
+}
+
+.card-lift {
+  transition: transform 180ms ease, box-shadow 180ms ease, border-color 180ms ease;
+}
+.card-lift:hover {
+  transform: translateY(-2px);
+  border-color: color-mix(in oklab, var(--glow) 45%, var(--border));
+  box-shadow: var(--shadow-card), 0 0 0 1px color-mix(in oklab, var(--glow) 25%, transparent);
+}
+
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes glow-shimmer {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
+}
+
+@keyframes dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  * {
+  *,
+  *::before,
+  *::after {
     transition: none !important;
     animation: none !important;
   }

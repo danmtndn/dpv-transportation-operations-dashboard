@@ -9,6 +9,7 @@ export type ErrorCode =
   | "UNAUTHENTICATED"
   | "FORBIDDEN"
   | "NOT_FOUND"
+  | "INVALID_TRANSITION"
   | "INTERNAL_ERROR";
 
 export type FieldErrors = Record<string, string[]>;

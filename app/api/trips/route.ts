@@ -7,9 +7,8 @@ import { createTripSchema, listTripsQuerySchema } from "@/lib/trips/validation";
 export function GET(request: Request) {
   return handle(async () => {
     await requirePermission(request, "trip:read");
-    const query = Object.fromEntries(new URL(request.url).searchParams);
-    const filter = parseOrThrow(listTripsQuerySchema, query);
-    return Response.json({ trips: await listTrips(filter) });
+    const query = parseOrThrow(listTripsQuerySchema, Object.fromEntries(new URL(request.url).searchParams));
+    return Response.json(await listTrips(query));
   });
 }
 

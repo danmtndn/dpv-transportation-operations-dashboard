@@ -1,6 +1,6 @@
 # Transportation Operations Dashboard
 
-A small internal tool for a transportation team: sign in, manage **trips**, and see a **dashboard** of trip counts, revenue, operating expenses and profit with charts. Two roles: **Admin** can create trips and change their status; **Viewer** can only look. Permissions are enforced on the server.
+A small internal tool for a transportation team: sign in, manage **trips**, and see a **dashboard** of trip counts, revenue, operating expenses and profit with charts. Two roles: **Admin** can create, edit, delete and change the status of trips; **Viewer** can look and export. Permissions are enforced on the server.
 
 **Stack:** Next.js 16 (React 19, App Router) · TypeScript · Next.js route handlers (Node.js) · PostgreSQL 17 · Drizzle ORM · Better Auth · Zod · Recharts · Tailwind CSS · Vitest
 
@@ -46,8 +46,7 @@ These are fictional demo accounts for local use. The seed reads the passwords fr
 | `DATABASE_URL` | yes | Postgres connection string |
 | `BETTER_AUTH_SECRET` | yes | Secret for signing sessions (32+ random bytes) |
 | `BETTER_AUTH_URL` | yes | The app's base URL, e.g. `http://localhost:3000`. It must match the port you open in the browser |
-| `SEED_ADMIN_PASSWORD`, `SEED_VIEWER_PASSWORD` | for `db:seed` | Demo account passwords. Quote a value if it contains `#` |
-| `NEXT_PUBLIC_SHOW_DEMO_LOGINS` | no | `true` lists the demo emails on the login page |
+| `SEED_ADMIN_PASSWORD`, `SEED_VIEWER_PASSWORD` | for `db:seed` | Seeded account passwords. Quote a value if it contains `#`. The example values only work against a local database; anywhere else use unique passwords of 12+ characters |
 
 Only `.env.example` is committed. `.env*` files are git-ignored.
 
@@ -68,16 +67,23 @@ Only `.env.example` is committed. `.env*` files are git-ignored.
 
 ## What's in the app
 
-- **Trips** (`/trips`): list of trips (Trip ID, date, route, driver, passengers, revenue, operating cost, profit, status), newest first. Filter by status with URL-based tabs that show counts (`/trips?status=completed`). Admins get an **Add trip** dialog and a status dropdown on each row; viewers see read-only status badges.
-- **Dashboard** (`/dashboard`): total trips (with a scheduled/cancelled breakdown), completed trips, total revenue, total operating expenses and profit. **Money counts completed trips only.** Two charts, *revenue vs operating cost by route* (bar, with a data table under it) and *revenue by date* (line), both with hover tooltips.
+- **Trips** (`/trips`): list of trips (Trip ID, date, route, driver, passengers, revenue, operating cost, profit, status), 10 per page, **sorted and paged on the server** (click a column header; everything lives in the URL, e.g. `/trips?status=completed&sort=profit&order=desc&page=2`). Status tabs show counts. Every row has a **status history** (who changed what, from → to, and when). Admins also get **Add**, **Edit** and **Delete** (soft delete: the row is kept with `deleted_at`/`deleted_by` and hidden everywhere). **Export CSV** downloads the current filter and sort.
+- **Status rules:** `scheduled → completed | cancelled`, `cancelled → scheduled`; `completed` is final. The status dropdown only offers allowed moves; the API answers anything else with 409, and a Postgres trigger rejects it even for direct SQL. Each change locks the row (`SELECT … FOR UPDATE`) and writes its history row in the same transaction, so two admins changing the same trip at once can't both win.
+- **Dashboard** (`/dashboard`): **date-range and route filters** (in the URL), total trips (with a scheduled/cancelled breakdown), completed trips, total revenue, total operating expenses and profit. **Money counts completed trips only.** Three charts, *revenue vs operating cost by route*, *profit by route* (losses go below zero) and *revenue by date*, all with hover tooltips, plus a totals table and a CSV export of the filtered trips.
+- **Look:** dark header and footer bands with a cyan glow line, green accents, a map-pin mark and a faint network background. **Light, dark and system themes** (toggle in the header; stored in a cookie so the server renders the right theme with no flash). Animations (card rise-in, count-up totals, chart transitions) are switched off for users who prefer reduced motion.
 - **API** (all JSON, all need a session):
 
 | Method | Path | Admin | Viewer | Notes |
 |---|---|---|---|---|
-| GET | `/api/trips?status=` | ✓ | ✓ | Optional status filter |
+| GET | `/api/trips` | ✓ | ✓ | `status`, `route`, `from`, `to`, `sort` (`date` `code` `route` `driver` `passengers` `revenue` `operatingCost` `profit` `status`), `order` (`asc`/`desc`), `page`, `pageSize` (≤ 100, default 20). Returns `{ trips, pagination: { page, pageSize, total, totalPages } }` |
 | POST | `/api/trips` | ✓ | 403 | Create a trip; returns 201 |
-| PATCH | `/api/trips/:id/status` | ✓ | 403 | `{ "status": "completed" }` |
-| GET | `/api/dashboard` | ✓ | ✓ | Summary + by-route + by-date |
+| GET | `/api/trips/:id` | ✓ | ✓ | One trip |
+| PATCH | `/api/trips/:id` | ✓ | 403 | Edit any of `date`, `route`, `driverName`, `passengers`, `revenue`, `operatingCost` (status has its own endpoint) |
+| DELETE | `/api/trips/:id` | ✓ | 403 | Soft delete; returns 204 |
+| PATCH | `/api/trips/:id/status` | ✓ | 403 | `{ "status": "completed" }`; 409 if the change isn't allowed |
+| GET | `/api/trips/:id/history` | ✓ | ✓ | Status changes, oldest first |
+| GET | `/api/trips/export` | ✓ | ✓ | CSV of the filtered, sorted trips (same filters as the list, max 10,000 rows) |
+| GET | `/api/dashboard` | ✓ | ✓ | Summary + by-route + by-date; optional `route`, `from`, `to` |
 
 Errors always look like `{ "error": { "code", "message", "details"? } }`. For example, `POST /api/trips` with `"revenue": -5` returns **400** with `details.revenue = ["Revenue cannot be negative."]`, and an unknown status returns `"Status must be one of: scheduled, completed, cancelled."`.
 
@@ -86,7 +92,8 @@ Errors always look like `{ "error": { "code", "message", "details"? } }`. For ex
 | 400 | `VALIDATION_ERROR` / `INVALID_JSON` | Bad body or query; `details` maps each field to its messages |
 | 401 | `UNAUTHENTICATED` | No valid session |
 | 403 | `FORBIDDEN` / `INVALID_ORIGIN` | Role lacks the permission / write from another origin |
-| 404 | `NOT_FOUND` | Unknown trip id |
+| 404 | `NOT_FOUND` | Unknown or deleted trip id |
+| 409 | `INVALID_TRANSITION` | Status change not allowed from the current status |
 | 413 / 415 | `PAYLOAD_TOO_LARGE` / `UNSUPPORTED_MEDIA_TYPE` | Body over 16 KB / not `application/json` |
 
 ---
@@ -105,7 +112,7 @@ app/(app)/*/page.tsx               app/api/*/route.ts
               └──────────────┬───────────────┘
                 lib/trips/service.ts · lib/dashboard/service.ts   (only code that queries trips)
                              ▼
-                Drizzle → PostgreSQL  (CHECK constraints, enum, numeric(12,2), RLS on)
+                Drizzle → PostgreSQL  (CHECK, enum, numeric(12,2), status trigger, RLS on)
 ```
 
 - **One Next.js app** holds both the React UI and the Node.js API (route handlers). Pages read through the same service functions the API uses. All writes go through the API, so validation and permission checks happen in exactly one place.
@@ -119,18 +126,23 @@ app/(app)/*/page.tsx               app/api/*/route.ts
 - **Validation happens twice.** Zod schemas (`lib/trips/validation.ts`) give clear per-field errors and reject unknown fields. Postgres `CHECK` constraints and the `trip_status` enum enforce the same rules underneath.
 - **Money is exact.** Values are stored as `numeric(12,2)`, summed in SQL with `filter (where status = 'completed')`, and sent as strings. JavaScript floats are used only to draw the charts.
 - **Trip IDs:** a UUID primary key for the API, plus a readable `TRP-0001` code generated by a Postgres sequence.
-- **Auth:** Better Auth email/password with sign-up disabled, sessions in Postgres, and the admin plugin's `role` field holding `admin` or `viewer`.
+- **Auth:** Better Auth email/password with sign-up disabled and the admin plugin's `role` field holding `admin` or `viewer`. Sessions are rows in Postgres behind an httpOnly, `SameSite=Lax` cookie; they last 8 hours (extended while in use) and sign-out deletes the row, so a stolen cookie stops working at once. No JWTs: the app is one server-rendered origin, and database sessions can be revoked instantly where a JWT stays valid until it expires.
 - **Database portability:** the same migrations run on Supabase, on the embedded local Postgres, and on the throwaway test database.
 
 Database schema: [`drizzle/`](drizzle/) migrations (generated from [`lib/db/schema.ts`](lib/db/schema.ts)). Seed data: [`scripts/lib/seed.ts`](scripts/lib/seed.ts).
 
 ### How I tested
 
-- **Automated tests: 83 Vitest tests against a real Postgres.** The test setup boots a fresh Postgres 17, runs the real migrations and seeds the real data. Tests then call the actual route handlers with real Better Auth session cookies. They cover:
+- **Automated tests: 160 Vitest tests against a real Postgres.** The test setup boots a fresh Postgres 17, runs the real migrations and seeds the real data. Tests then call the actual route handlers with real Better Auth session cookies. They cover:
   - every endpoint returns 401 when signed out and 403 for a viewer's writes;
   - validation errors (negative money, too many decimals, non-integer passengers, invalid status, impossible dates such as Feb 30, unknown fields, invalid JSON);
   - 404 for unknown trip ids;
-  - the status filter;
+  - the status filter, pagination (totals, last page, past the end) and sorting by every money column with a stable tie-breaker;
+  - status rules: every forbidden change returns 409 and writes no history, two simultaneous changes give one 200 and one 409, and the database trigger rejects a direct SQL update;
+  - history rows (who, when, from → to) on create and on every change;
+  - edit (partial updates, unknown/`status` fields refused, viewer 403, other origin 403) and soft delete (hidden from the list, counts, dashboard, export and history; a second delete is 404);
+  - dashboard date-range and route filters checked against hand-worked totals;
+  - CSV export: headers, filters, sort, and formula injection (`=`, `+`, `-`, `@` prefixed with `'`);
   - dashboard totals checked against values I worked out by hand from the seed ($8,090.00 revenue, $3,955.75 cost, $4,134.25 profit, plus per-route figures);
   - money totals ignoring scheduled and cancelled trips until a trip becomes completed;
   - sign-in for both demo users, a wrong password, and sign-up being blocked;
@@ -138,7 +150,7 @@ Database schema: [`drizzle/`](drizzle/) migrations (generated from [`lib/db/sche
 - **Static checks:** ESLint, `tsc` in strict mode and `next build`, all run together by `npm run verify`.
 - **Manual pass over HTTP** using the dev server and curl as signed-out, Viewer and Admin users. This is how I found the dotenv `#` bug described below.
 - **Attack pass** against a production build: about 50 attempts at authentication, session, role, CSRF, injection, XSS and header weaknesses, first with curl, then in headless Chromium (login, adding a trip and changing status through the real UI under the CSP, stored XSS payloads, framing). It found five real issues, which are now fixed and covered by tests (see *Security testing*).
-- **Visual pass** with headless-browser screenshots at 1280px and 375px. It caught number columns running together in the route table.
+- **Visual pass** with headless-browser screenshots at 1280px and 375px, in light and dark. It caught number columns running together in the route table, and later chart cards and screen-reader-only header labels widening the page on phones.
 
 ### Using AI
 
@@ -169,6 +181,8 @@ An attack pass against a production build (`next start`), first with curl and th
 
 Already blocked, and still blocked:
 - no session, forged cookies and replaying a cookie after sign-out;
+- a Viewer editing, deleting or changing status; cross-site `DELETE`/`PATCH`; setting `status`, `code`, `createdBy` or `deletedAt` through edit;
+- SQL in `sort`, `order`, `route` and the dates; huge `page`/`pageSize` values; spreadsheet formulas in exported text;
 - sign-up, and a Viewer writing data or setting their own role;
 - SQL injection in the filter, the trip ID and the email;
 - extra fields such as `createdBy`, and an open redirect through `callbackURL`;
@@ -178,19 +192,18 @@ Already blocked, and still blocked:
 
 ### Known limitations
 
-- No editing or deleting trips other than changing their status; no pagination (fine for hundreds of trips, not thousands).
-- Any status can change to any other, and there's no history of who changed what (only `created_by` is stored).
+- Deleted trips can't be restored from the UI (the rows are kept, so it's a small addition). Edits to fields other than status aren't recorded in the history.
+- CSV export stops at 10,000 rows; beyond that it asks you to narrow the filters.
+- The seed refuses the example passwords on a non-local database, but there's no password change screen yet.
 - No user management screen. Accounts come from the seed script.
 - The app connects to the database as its owner. Production should use a least-privilege role.
 - No browser end-to-end test suite in CI; the UI was checked with a headless-browser script and by hand.
 - A known email can be locked out for 15 minutes by someone guessing its password (the usual lockout trade-off).
-- Light theme only. Times are calendar dates with no time zone.
+- Trip dates are calendar dates with no time zone.
 
 ### What I'd improve with more time
 
-1. A `trip_status_history` table (who, when, from → to), and rules for which status changes are allowed.
-2. Edit and delete trips (admin only, soft delete), plus server-side pagination and sorting on the trips table.
-3. Date-range and route filters on the dashboard, a profit-by-route chart, and CSV export.
-4. Playwright end-to-end tests for the main flows, run in GitHub Actions with `npm run verify` on every PR.
-5. A user admin screen (invite, change role, deactivate) built on Better Auth's admin plugin, granting the Admin role only the plugin permissions that screen needs.
-6. Deploy to Vercel + Supabase with a least-privilege database role, and an audit log of sign-ins and status changes.
+1. A full audit log: field-level edit history, deletes and restores, and sign-ins.
+2. Playwright end-to-end tests for the main flows, run in GitHub Actions with `npm run verify` on every PR.
+3. A user admin screen (invite, change role, deactivate) built on Better Auth's admin plugin, granting the Admin role only the plugin permissions that screen needs.
+4. Deploy to Vercel + Supabase with a least-privilege database role.
