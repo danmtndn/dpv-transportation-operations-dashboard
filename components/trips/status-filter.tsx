@@ -18,7 +18,7 @@ export function StatusFilter({
   const current = view.status;
   return (
     <nav aria-label="Filter trips by status">
-      <ul className="inline-flex flex-wrap gap-1 rounded-xl border border-border bg-surface p-1 shadow-sm">
+      <ul className="grid grid-cols-2 gap-1 rounded-xl border border-border bg-surface p-1 shadow-sm sm:inline-grid sm:grid-flow-col sm:grid-cols-none">
         {OPTIONS.map((option) => {
           const active = option.value === current;
           return (
@@ -27,12 +27,12 @@ export function StatusFilter({
                 href={tripsHref({ ...view, status: option.value, page: 1 })}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "flex items-center gap-2 rounded-md px-3 py-1.5 text-sm font-medium",
+                  "flex h-10 items-center justify-between gap-2 whitespace-nowrap rounded-md px-3 text-sm font-medium sm:justify-start",
                   active ? "bg-accent text-accent-text" : "text-muted hover:bg-bg hover:text-text",
                 )}
               >
                 {option.label}
-                <span className={cn("text-xs", active ? "text-accent-text" : "text-muted")}>
+                <span className={cn("text-xs tabular-nums", active ? "text-accent-text" : "text-muted")}>
                   {counts[option.value ?? "all"]}
                 </span>
               </Link>

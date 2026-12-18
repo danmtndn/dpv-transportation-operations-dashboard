@@ -11,7 +11,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
     <>
       <AppHeader email={user.email} role={user.role} theme={theme} />
       <main className="network-bg w-full flex-1">
-        <div className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6">{children}</div>
+        <div className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-6">{children}</div>
       </main>
       <AppFooter />
     </>

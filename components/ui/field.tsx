@@ -2,7 +2,7 @@ import type { InputHTMLAttributes, SelectHTMLAttributes } from "react";
 import { cn } from "@/lib/utils";
 
 const controlClass =
-  "h-9 w-full rounded-md border border-border bg-surface px-3 text-sm text-text aria-[invalid=true]:border-danger";
+  "h-10 w-full min-w-0 rounded-md border border-border bg-surface px-3 text-base text-text sm:text-sm aria-[invalid=true]:border-danger";
 
 interface FieldProps {
   id: string;

@@ -1,10 +1,10 @@
 import Link from "next/link";
 import { tripsHref, type TripsView } from "@/lib/trips/query-string";
 import type { Pagination as PaginationInfo } from "@/lib/trips/types";
+import { buttonClass } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
-const button =
-  "inline-flex h-9 items-center rounded-md border border-border bg-surface px-3 text-sm font-medium transition-colors hover:border-accent hover:text-accent";
+const button = buttonClass("secondary");
 
 export function Pagination({ pagination, view }: { pagination: PaginationInfo; view: TripsView }) {
   const { page, pageSize, total, totalPages } = pagination;
@@ -15,8 +15,9 @@ export function Pagination({ pagination, view }: { pagination: PaginationInfo; v
   return (
     <nav aria-label="Trips pages" className="flex flex-wrap items-center justify-between gap-3 text-sm">
       <p className="text-muted" aria-live="polite">
-        Showing <span className="font-medium text-text">{first}–{last}</span> of{" "}
-        <span className="font-medium text-text">{total}</span> trips · page {page} of {totalPages}
+        <span className="font-medium text-text">{first}–{last}</span> of{" "}
+        <span className="font-medium text-text">{total}</span> trips
+        {totalPages > 1 && <span className="sr-only">, page {page} of {totalPages}</span>}
       </p>
       <div className="flex gap-2">
         {page > 1 ? (

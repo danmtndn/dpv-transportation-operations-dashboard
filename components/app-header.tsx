@@ -10,7 +10,7 @@ const ROLE_LABELS: Record<Role, string> = { admin: "Admin", viewer: "Viewer" };
 export function AppHeader({ email, role, theme }: { email: string; role: Role | null; theme: Theme }) {
   return (
     <header className="bg-header text-header-text">
-      <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-8 gap-y-3 px-4 py-3 sm:px-6">
+      <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-8 gap-y-3 px-4 py-3 sm:px-6">
         <BrandMark />
         <NavLinks />
         <div className="ml-auto flex items-center gap-2 text-sm">

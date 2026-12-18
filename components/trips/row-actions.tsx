@@ -4,7 +4,8 @@ import { useRouter } from "next/navigation";
 import { History, Pencil, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Modal } from "@/components/ui/modal";
+import { ConfirmDialog, Modal } from "@/components/ui/modal";
+import { formatDate, formatUsd } from "@/lib/format";
 import { STATUS_LABELS, type Trip, type TripStatusChange } from "@/lib/trips/types";
 import { sendJson } from "./api";
 import { TripFormDialog } from "./trip-form-dialog";
@@ -26,7 +27,7 @@ export function RowActions({
 }) {
   const [open, setOpen] = useState<Open>(null);
   const close = () => setOpen(null);
-  const icon = "h-8 w-8 px-0";
+  const icon = "h-10 w-10 px-0";
 
   return (
     <div className="flex justify-end gap-1">
@@ -61,7 +62,7 @@ function DeleteDialog({ trip, onClose }: { trip: Trip; onClose: () => void }) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  async function confirm(dialog: HTMLDialogElement | null) {
+  async function confirm() {
     setPending(true);
     setError(null);
     const result = await sendJson(`/api/trips/${trip.id}`, "DELETE");
@@ -71,34 +72,29 @@ function DeleteDialog({ trip, onClose }: { trip: Trip; onClose: () => void }) {
       if (result.error.code === "UNAUTHENTICATED" || result.error.code === "NOT_FOUND") router.refresh();
       return;
     }
-    dialog?.close();
+    onClose();
     router.refresh();
   }
 
   return (
-    <Modal title={`Delete ${trip.code}?`} titleId="delete-trip-title" onClose={onClose}>
-      <p className="text-sm text-muted">
-        {trip.route}, {trip.date}, driver {trip.driverName}. The trip disappears from the list, the dashboard and
-        exports. The record and its history are kept for audit.
-      </p>
-      {error && (
-        <p role="alert" className="rounded-md bg-danger-bg px-3 py-2 text-sm text-danger">
-          {error}
-        </p>
-      )}
-      <div className="flex justify-end gap-2">
-        <Button variant="secondary" onClick={(event) => event.currentTarget.closest("dialog")?.close()}>
-          Cancel
-        </Button>
-        <Button
-          className="bg-danger text-white hover:bg-danger/90"
-          disabled={pending}
-          onClick={(event) => confirm(event.currentTarget.closest("dialog"))}
-        >
-          {pending ? "Deleting…" : "Delete trip"}
-        </Button>
-      </div>
-    </Modal>
+    <ConfirmDialog
+      title={`Delete ${trip.code}?`}
+      titleId="delete-trip-title"
+      description="It disappears from the trips list, the dashboard and exports. The record and its status history are kept."
+      details={[
+        { label: "Date", value: formatDate(trip.date) },
+        { label: "Route", value: trip.route },
+        { label: "Driver", value: trip.driverName },
+        { label: "Revenue", value: formatUsd(trip.revenue) },
+      ]}
+      confirmLabel="Delete trip"
+      pendingLabel="Deleting…"
+      tone="danger"
+      pending={pending}
+      error={error}
+      onConfirm={confirm}
+      onClose={onClose}
+    />
   );
 }
 
@@ -126,7 +122,13 @@ function HistoryDialog({ trip, onClose }: { trip: Trip; onClose: () => void }) {
   }, [trip.id]);
 
   return (
-    <Modal title={`Status history · ${trip.code}`} titleId="trip-history-title" onClose={onClose} wide>
+    <Modal
+      title={`${trip.code} status history`}
+      titleId="trip-history-title"
+      description={`${trip.route} · ${formatDate(trip.date)} · ${trip.driverName}`}
+      onClose={onClose}
+      wide
+    >
       {state.kind === "loading" && <p className="text-sm text-muted">Loading…</p>}
       {state.kind === "error" && (
         <p role="alert" className="rounded-md bg-danger-bg px-3 py-2 text-sm text-danger">
@@ -134,16 +136,22 @@ function HistoryDialog({ trip, onClose }: { trip: Trip; onClose: () => void }) {
         </p>
       )}
       {state.kind === "ready" && (
-        <ol className="divide-y divide-border rounded-md border border-border text-sm">
-          {state.history.map((change) => (
-            <li key={change.id} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-3 py-2">
-              <span className="font-medium">
-                {change.fromStatus ? `${STATUS_LABELS[change.fromStatus]} → ` : "Created as "}
-                {STATUS_LABELS[change.toStatus]}
-              </span>
-              <span className="text-muted">
-                {changedAt.format(new Date(change.changedAt))} · {change.changedBy?.email ?? "unknown user"}
-              </span>
+        <ol className="space-y-0 text-sm">
+          {state.history.map((change, index) => (
+            <li key={change.id} className="relative flex gap-3 pb-4 last:pb-0">
+              {index < state.history.length - 1 && (
+                <span aria-hidden className="absolute left-[5px] top-4 bottom-0 w-px bg-border" />
+              )}
+              <span aria-hidden className="mt-1.5 size-[11px] shrink-0 rounded-full border-2 border-accent bg-surface" />
+              <div className="min-w-0">
+                <p className="font-medium">
+                  {change.fromStatus ? `${STATUS_LABELS[change.fromStatus]} → ${STATUS_LABELS[change.toStatus]}` : `Created as ${STATUS_LABELS[change.toStatus]}`}
+                </p>
+                <p className="text-muted">
+                  <time dateTime={change.changedAt}>{changedAt.format(new Date(change.changedAt))}</time> by{" "}
+                  <span className="break-all">{change.changedBy?.email ?? "an unknown user"}</span>
+                </p>
+              </div>
             </li>
           ))}
         </ol>

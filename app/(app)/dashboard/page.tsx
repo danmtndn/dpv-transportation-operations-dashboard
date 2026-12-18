@@ -1,8 +1,8 @@
-import { Banknote, Bus, CircleCheck, Receipt, TrendingDown, TrendingUp } from "lucide-react";
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { PageHeader } from "@/components/page-header";
-import { DashboardFilters } from "@/components/dashboard/dashboard-filters";
+import { DashboardFilters, dashboardQuery } from "@/components/dashboard/dashboard-filters";
+import { ExportLink } from "@/components/export-link";
 import { ProfitByRouteChart } from "@/components/dashboard/profit-by-route-chart";
 import { RevenueByDateChart } from "@/components/dashboard/revenue-by-date-chart";
 import { RevenueByRouteChart } from "@/components/dashboard/revenue-by-route-chart";
@@ -30,7 +30,7 @@ function describe(filter: DashboardFilter): string {
   return parts.join(" · ");
 }
 
-function ChartCard({ title, subtitle, index, children }: { title: string; subtitle: string; index: number; children: ReactNode }) {
+function ChartCard({ title, subtitle, index, children }: { title: string; subtitle?: string; index: number; children: ReactNode }) {
   const id = `chart-${index}`;
   return (
     <section
@@ -38,8 +38,8 @@ function ChartCard({ title, subtitle, index, children }: { title: string; subtit
       className="rise-in min-w-0 rounded-xl border border-border bg-surface p-5 shadow-card"
       style={{ "--i": index } as React.CSSProperties}
     >
-      <h2 id={id} className="font-semibold">{title}</h2>
-      <p className="text-sm text-muted">{subtitle}</p>
+      <h2 id={id} className="text-lg font-semibold text-balance">{title}</h2>
+      {subtitle && <p className="mt-0.5 text-sm text-muted text-pretty">{subtitle}</p>}
       {children}
     </section>
   );
@@ -59,13 +59,13 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Overview"
         title="Dashboard"
         description={
           <>
-            Money figures include completed trips only. <span className="font-medium text-text">{view}</span>
+            <span className="font-medium text-text">{view}.</span> Money figures count completed trips only.
           </>
         }
+        actions={<ExportLink href={`/api/trips/export${dashboardQuery(filter)}`} />}
       />
 
       <DashboardFilters filter={filter} routes={routes} errors={errors} />
@@ -78,23 +78,22 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
         <StatCard
           index={2}
-          icon={Bus}
           label="Total trips"
           kind="count"
           value={String(summary.totalTrips)}
           note={`${summary.scheduledTrips} scheduled · ${summary.cancelledTrips} cancelled`}
         />
-        <StatCard index={3} icon={CircleCheck} label="Completed trips" kind="count" value={String(summary.completedTrips)} />
-        <StatCard index={4} icon={Banknote} label="Total revenue" kind="usd" value={summary.totalRevenue} />
-        <StatCard index={5} icon={Receipt} label="Operating expenses" kind="usd" value={summary.totalOperatingCost} />
+        <StatCard index={3} label="Completed trips" kind="count" value={String(summary.completedTrips)} />
+        <StatCard index={4} label="Total revenue" kind="usd" value={summary.totalRevenue} />
+        <StatCard index={5} label="Operating expenses" kind="usd" value={summary.totalOperatingCost} />
         <StatCard
           index={6}
-          icon={profitNegative ? TrendingDown : TrendingUp}
           label="Profit"
+          className="sm:col-span-2 lg:col-span-1"
           kind="usd"
           value={summary.totalProfit}
           note={profitNegative ? "Loss: expenses exceed revenue" : "Revenue minus expenses"}
-          tone={profitNegative ? "negative" : "default"}
+          tone={profitNegative ? "negative" : "positive"}
         />
       </div>
 
@@ -104,16 +103,16 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
         </p>
       ) : (
         <div className="grid gap-4 lg:grid-cols-2">
-          <ChartCard index={7} title="Revenue vs operating cost by route" subtitle="Completed trips">
+          <ChartCard index={7} title="Revenue and operating cost by route">
             <RevenueByRouteChart data={byRoute} />
           </ChartCard>
-          <ChartCard index={8} title="Profit by route" subtitle="Completed trips; bars below zero are losses">
+          <ChartCard index={8} title="Profit by route" subtitle="Bars below zero are losses">
             <ProfitByRouteChart data={byRoute} />
           </ChartCard>
-          <ChartCard index={9} title="Revenue by date" subtitle="Completed trips, per trip date">
+          <ChartCard index={9} title="Revenue by trip date">
             <RevenueByDateChart data={byDate} />
           </ChartCard>
-          <ChartCard index={10} title="Totals by route" subtitle="Completed trips">
+          <ChartCard index={10} title="Totals by route">
             <RouteTable data={byRoute} />
           </ChartCard>
         </div>

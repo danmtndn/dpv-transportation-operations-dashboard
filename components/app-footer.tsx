@@ -2,10 +2,7 @@ export function AppFooter() {
   return (
     <footer className="mt-auto bg-header text-header-muted">
       <div className="glow-line" aria-hidden />
-      <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-4 text-xs sm:px-6">
-        <span>Transportation Operations Dashboard</span>
-        <span>Money figures count completed trips only.</span>
-      </div>
+      <div className="mx-auto max-w-7xl px-4 py-5 text-sm sm:px-6">Transportation Operations Dashboard</div>
     </footer>
   );
 }

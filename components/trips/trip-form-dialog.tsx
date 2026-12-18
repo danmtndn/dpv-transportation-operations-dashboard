@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { InputField, SelectField } from "@/components/ui/field";
-import { Modal } from "@/components/ui/modal";
+import { Modal, ModalActions } from "@/components/ui/modal";
 import { STATUS_LABELS, TRIP_STATUSES, type Trip } from "@/lib/trips/types";
 import { sendJson } from "./api";
 
@@ -74,10 +74,15 @@ export function TripFormDialog({
   const title = trip ? `Edit ${trip.code}` : "Add trip";
 
   return (
-    <Modal title={title} titleId={`${prefix}-title`} onClose={onClose}>
+    <Modal
+      title={title}
+      titleId={`${prefix}-title`}
+      description={editing ? "Change the status from the trips table, so every change is recorded in its history." : undefined}
+      onClose={onClose}
+    >
       <form onSubmit={onSubmit} noValidate className="space-y-4">
         <div className="grid gap-4 sm:grid-cols-2">
-          <InputField {...field("date")} label="Date" type="date" required defaultValue={trip?.date ?? todayIso()} />
+          <InputField {...field("date")} label="Date" type="date" required data-autofocus defaultValue={trip?.date ?? todayIso()} />
           <InputField
             {...field("route")}
             label="Route"
@@ -99,7 +104,6 @@ export function TripFormDialog({
             maxLength={120}
             autoComplete="off"
             defaultValue={trip?.driverName}
-            className="sm:col-span-2"
           />
           <InputField
             {...field("passengers")}
@@ -112,17 +116,6 @@ export function TripFormDialog({
             required
             defaultValue={trip?.passengers}
           />
-          {editing ? (
-            <p className="self-end pb-2 text-sm text-muted">Change the status from the table, so it is recorded in the history.</p>
-          ) : (
-            <SelectField {...field("status")} label="Status" defaultValue="scheduled">
-              {TRIP_STATUSES.map((status) => (
-                <option key={status} value={status}>
-                  {STATUS_LABELS[status]}
-                </option>
-              ))}
-            </SelectField>
-          )}
           <InputField
             {...field("revenue")}
             label="Revenue (USD)"
@@ -143,6 +136,15 @@ export function TripFormDialog({
             required
             defaultValue={trip?.operatingCost}
           />
+          {!editing && (
+            <SelectField {...field("status")} label="Status" defaultValue="scheduled" className="sm:col-span-2">
+              {TRIP_STATUSES.map((status) => (
+                <option key={status} value={status}>
+                  {STATUS_LABELS[status]}
+                </option>
+              ))}
+            </SelectField>
+          )}
         </div>
 
         {formError && (
@@ -151,14 +153,14 @@ export function TripFormDialog({
           </p>
         )}
 
-        <div className="flex justify-end gap-2">
+        <ModalActions>
           <Button type="button" variant="secondary" onClick={(event) => event.currentTarget.closest("dialog")?.close()}>
             Cancel
           </Button>
           <Button type="submit" disabled={pending}>
             {pending ? "Saving…" : trip ? "Save changes" : "Save trip"}
           </Button>
-        </div>
+        </ModalActions>
       </form>
     </Modal>
   );

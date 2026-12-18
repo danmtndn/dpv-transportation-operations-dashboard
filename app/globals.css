@@ -22,6 +22,8 @@
   --glow: #2fd8de;
   --danger: #b42318;
   --danger-bg: #fef1f0;
+  --danger-solid: #b42318;
+  --danger-solid-hover: #912018;
   --focus: #1176c9;
   --header: #0b0e0d;
   --header-text: #f4f7f5;
@@ -55,6 +57,8 @@
   --glow: #38e3e8;
   --danger: #ff8a80;
   --danger-bg: #3a1714;
+  --danger-solid: #b42318;
+  --danger-solid-hover: #c8321f;
   --focus: #5cc8ff;
   --header: #050707;
   --header-text: #eef3f1;
@@ -89,6 +93,8 @@
     --glow: #38e3e8;
     --danger: #ff8a80;
     --danger-bg: #3a1714;
+  --danger-solid: #b42318;
+  --danger-solid-hover: #c8321f;
     --focus: #5cc8ff;
     --header: #050707;
     --header-text: #eef3f1;
@@ -122,6 +128,8 @@
   --color-glow: var(--glow);
   --color-danger: var(--danger);
   --color-danger-bg: var(--danger-bg);
+  --color-danger-solid: var(--danger-solid);
+  --color-danger-solid-hover: var(--danger-solid-hover);
   --color-focus: var(--focus);
   --color-header: var(--header);
   --color-header-text: var(--header-text);
@@ -142,7 +150,19 @@
 body {
   background: var(--bg);
   color: var(--text);
+  overflow-x: clip; /* last line of defence: nothing may scroll the page sideways */
   transition: background-color 200ms ease, color 200ms ease;
+}
+
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+}
+p,
+li,
+dd {
+  text-wrap: pretty;
 }
 
 :focus-visible {
@@ -174,47 +194,27 @@ dialog[open] {
   pointer-events: none;
 }
 
-/* The cyan line under the header and above the footer, with a slow shimmer. */
+/* The cyan line under the header and above the footer. */
 .glow-line {
   height: 2px;
-  background: linear-gradient(90deg, transparent, var(--glow) 20%, color-mix(in oklab, var(--glow) 40%, white) 50%, var(--glow) 80%, transparent);
-  background-size: 200% 100%;
-  box-shadow: 0 0 12px 1px color-mix(in oklab, var(--glow) 70%, transparent);
-  animation: glow-shimmer 8s linear infinite;
+  background: linear-gradient(90deg, transparent, var(--glow) 15%, var(--glow) 85%, transparent);
+  box-shadow: 0 0 10px 0 color-mix(in oklab, var(--glow) 55%, transparent);
 }
 
 /* Cards and sections rise in, staggered by --i. */
 .rise-in {
-  animation: rise-in 520ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
-  animation-delay: calc(var(--i, 0) * 70ms);
-}
-
-.card-lift {
-  transition: transform 180ms ease, box-shadow 180ms ease, border-color 180ms ease;
-}
-.card-lift:hover {
-  transform: translateY(-2px);
-  border-color: color-mix(in oklab, var(--glow) 45%, var(--border));
-  box-shadow: var(--shadow-card), 0 0 0 1px color-mix(in oklab, var(--glow) 25%, transparent);
+  animation: rise-in 400ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  animation-delay: calc(var(--i, 0) * 50ms);
 }
 
 @keyframes rise-in {
   from {
     opacity: 0;
-    transform: translateY(10px);
+    transform: translateY(6px);
   }
   to {
     opacity: 1;
     transform: none;
-  }
-}
-
-@keyframes glow-shimmer {
-  from {
-    background-position: 200% 0;
-  }
-  to {
-    background-position: -200% 0;
   }
 }
 

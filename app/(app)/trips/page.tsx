@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
+import { ExportLink } from "@/components/export-link";
 import { PageHeader } from "@/components/page-header";
 import { Pagination } from "@/components/trips/pagination";
 import { StatusFilter } from "@/components/trips/status-filter";
@@ -45,18 +46,11 @@ export default async function TripsPage({ searchParams }: PageProps<"/trips">) {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Operations"
         title="Trips"
         description={canCreate ? "Add, edit and update trips. Every status change is recorded." : "You have view-only access."}
         actions={
           <>
-            <a
-              href={tripsExportHref(view)}
-              className="inline-flex h-9 items-center gap-2 rounded-md border border-border bg-surface px-3.5 text-sm font-medium text-text transition-colors hover:border-accent hover:text-accent"
-              download
-            >
-              Export CSV
-            </a>
+            <ExportLink href={tripsExportHref(view)} />
             {canCreate && <AddTripButton routes={routes} />}
           </>
         }

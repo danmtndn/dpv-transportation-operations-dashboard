@@ -10,24 +10,25 @@ export default async function LoginPage() {
   if (await getPageUser()) redirect("/dashboard");
 
   return (
-    <main className="flex flex-1 flex-col">
-      <div className="network-bg bg-header [--network-ink:rgb(56_227_232/0.08)]">
-        <div className="mx-auto max-w-6xl px-4 pb-28 pt-6 sm:px-6">
+    <main className="network-bg flex min-h-dvh flex-1 flex-col items-center justify-center bg-header px-4 py-10 [--network-ink:rgb(56_227_232/0.08)]">
+      <div className="rise-in w-full max-w-sm">
+        <div className="flex justify-center">
           <BrandMark />
-          <div className="rise-in mt-14 max-w-md">
-            <p className="text-xs font-bold uppercase tracking-[0.2em] text-brand-green">Welcome back</p>
-            <h1 className="mt-2 text-3xl font-bold tracking-tight text-header-text">Sign in to manage trips</h1>
-            <p className="mt-2 text-sm text-header-muted">Trips, revenue, operating costs and profit in one place.</p>
-          </div>
         </div>
-        <div className="glow-line" aria-hidden />
-      </div>
-      <div className="mx-auto -mt-16 w-full max-w-6xl flex-1 px-4 pb-12 sm:px-6">
         <section
-          aria-label="Sign in"
-          className="rise-in w-full max-w-md rounded-xl border border-border bg-surface p-6 shadow-card [--i:1]"
+          aria-labelledby="sign-in-title"
+          className="mt-6 overflow-hidden rounded-xl border border-border bg-surface shadow-card"
         >
-          <LoginForm />
+          <div className="glow-line" aria-hidden />
+          <div className="p-6 sm:p-8">
+            <h1 id="sign-in-title" className="text-2xl font-bold tracking-tight">
+              Sign in
+            </h1>
+            <p className="mt-1 text-sm text-muted text-pretty">Use the account your administrator gave you.</p>
+            <div className="mt-6">
+              <LoginForm />
+            </div>
+          </div>
         </section>
       </div>
     </main>
