@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { AddTripDialog } from "@/components/trips/add-trip-dialog";
 import { StatusFilter } from "@/components/trips/status-filter";
 import { TripsTable } from "@/components/trips/trips-table";
-import { requirePageUser } from "@/lib/auth/session";
+import { requirePagePermission } from "@/lib/auth/session";
 import { can } from "@/lib/auth/permissions";
 import { countTripsByStatus, listRoutes, listTrips } from "@/lib/trips/service";
 import { isTripStatus } from "@/lib/trips/types";
@@ -10,7 +10,7 @@ import { isTripStatus } from "@/lib/trips/types";
 export const metadata: Metadata = { title: "Trips" };
 
 export default async function TripsPage({ searchParams }: PageProps<"/trips">) {
-  const user = await requirePageUser();
+  const user = await requirePagePermission("trip:read");
   const { status: rawStatus } = await searchParams;
   const status = isTripStatus(rawStatus) ? rawStatus : undefined;
 

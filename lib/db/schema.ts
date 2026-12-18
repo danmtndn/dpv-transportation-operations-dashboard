@@ -1,5 +1,6 @@
 import { relations, sql } from "drizzle-orm";
 import {
+  bigint,
   boolean,
   check,
   date,
@@ -94,6 +95,23 @@ export const verification = pgTable(
   },
   (table) => [index("verification_identifier_idx").on(table.identifier)],
 ).enableRLS();
+
+// Better Auth's rate-limit counters (rateLimit.storage = "database"), so the
+// per-IP limit is shared by every server instance instead of kept in memory.
+export const rateLimit = pgTable("rate_limit", {
+  id: text("id").primaryKey(),
+  key: text("key").notNull().unique(),
+  count: integer("count").notNull(),
+  lastRequest: bigint("last_request", { mode: "number" }).notNull(),
+}).enableRLS();
+
+// Per-account sign-in throttle (lib/auth/login-throttle.ts). Keyed by the
+// lower-cased email so rotating IP addresses cannot reset the count.
+export const loginThrottle = pgTable("login_throttle", {
+  key: text("key").primaryKey(),
+  attempts: integer("attempts").notNull(),
+  windowStartedAt: timestamp("window_started_at", { withTimezone: true }).defaultNow().notNull(),
+}).enableRLS();
 
 export const userRelations = relations(user, ({ many }) => ({
   sessions: many(session),

@@ -1,4 +1,5 @@
-import { handle, parseOrThrow, readJson } from "@/lib/api/errors";
+import { handle, parseOrThrow } from "@/lib/api/errors";
+import { assertSameOrigin, readJson } from "@/lib/api/request";
 import { requirePermission } from "@/lib/auth/session";
 import { createTrip, listTrips } from "@/lib/trips/service";
 import { createTripSchema, listTripsQuerySchema } from "@/lib/trips/validation";
@@ -14,6 +15,7 @@ export function GET(request: Request) {
 
 export function POST(request: Request) {
   return handle(async () => {
+    assertSameOrigin(request);
     const user = await requirePermission(request, "trip:create");
     const input = parseOrThrow(createTripSchema, await readJson(request));
     return Response.json({ trip: await createTrip(input, user.id) }, { status: 201 });

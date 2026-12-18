@@ -2,6 +2,9 @@ import type { z } from "zod";
 
 export type ErrorCode =
   | "INVALID_JSON"
+  | "INVALID_ORIGIN"
+  | "UNSUPPORTED_MEDIA_TYPE"
+  | "PAYLOAD_TOO_LARGE"
   | "VALIDATION_ERROR"
   | "UNAUTHENTICATED"
   | "FORBIDDEN"
@@ -44,16 +47,10 @@ export async function handle(fn: () => Promise<Response>): Promise<Response> {
   }
 }
 
-export async function readJson(request: Request): Promise<unknown> {
-  try {
-    return await request.json();
-  } catch {
-    throw new ApiError(400, "INVALID_JSON", "Request body must be valid JSON.");
-  }
-}
-
 export function toFieldErrors(error: z.ZodError): FieldErrors {
-  const details: FieldErrors = {};
+  // No prototype: keys such as "constructor" or "__proto__" come from the
+  // request and must not resolve to Object.prototype members.
+  const details: FieldErrors = Object.create(null);
   const add = (key: string, message: string) => {
     (details[key] ??= []).push(message);
   };

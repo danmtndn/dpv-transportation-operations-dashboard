@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { hashPassword } from "better-auth/crypto";
+import { hashPassword, verifyPassword } from "better-auth/crypto";
 import { and, eq, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
@@ -66,7 +66,6 @@ export async function seedDatabase(url: string, users: SeedUser[]) {
   try {
     await db.transaction(async (tx) => {
       for (const seedUser of users) {
-        const passwordHash = await hashPassword(seedUser.password);
         const [existing] = await tx
           .select({ id: schema.user.id })
           .from(schema.user)
@@ -78,12 +77,25 @@ export async function seedDatabase(url: string, users: SeedUser[]) {
             .update(schema.user)
             .set({ name: seedUser.name, role: seedUser.role, banned: false })
             .where(eq(schema.user.id, userId));
-          await tx
-            .update(schema.account)
-            .set({ password: passwordHash, updatedAt: new Date() })
-            .where(
-              and(eq(schema.account.userId, userId), eq(schema.account.providerId, "credential")),
-            );
+          const credential = and(
+            eq(schema.account.userId, userId),
+            eq(schema.account.providerId, "credential"),
+          );
+          const [current] = await tx
+            .select({ password: schema.account.password })
+            .from(schema.account)
+            .where(credential);
+          const unchanged =
+            current?.password &&
+            (await verifyPassword({ hash: current.password, password: seedUser.password }));
+          if (!unchanged) {
+            await tx
+              .update(schema.account)
+              .set({ password: await hashPassword(seedUser.password), updatedAt: new Date() })
+              .where(credential);
+            // New password: end every existing session for the account.
+            await tx.delete(schema.session).where(eq(schema.session.userId, userId));
+          }
         } else {
           await tx.insert(schema.user).values({
             id: userId,
@@ -97,7 +109,7 @@ export async function seedDatabase(url: string, users: SeedUser[]) {
             accountId: userId,
             providerId: "credential",
             userId,
-            password: passwordHash,
+            password: await hashPassword(seedUser.password),
             updatedAt: new Date(),
           });
         }
@@ -110,6 +122,9 @@ export async function seedDatabase(url: string, users: SeedUser[]) {
         .limit(1);
 
       await tx.delete(schema.trips);
+      // Reseeding also lifts any sign-in lockouts.
+      await tx.delete(schema.loginThrottle);
+      await tx.delete(schema.rateLimit);
       await tx.execute(sql`alter sequence trip_code_seq restart with 1`);
       for (const trip of SEED_TRIPS) {
         await tx.insert(schema.trips).values({

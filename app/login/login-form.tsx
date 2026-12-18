@@ -22,15 +22,17 @@ export function LoginForm() {
     });
     if (error) {
       setPending(false);
-      setError(error.status === 429 ? "Too many attempts. Wait a minute and try again." : "Email or password is incorrect.");
+      setError(error.status === 429 ? "Too many sign-in attempts. Wait a while and try again." : "Email or password is incorrect.");
       return;
     }
     router.replace("/dashboard");
     router.refresh();
   }
 
+  // method="post": if the form is submitted before React hydrates, the
+  // browser must not put the password in the URL (history, server logs).
   return (
-    <form onSubmit={onSubmit} className="space-y-4" noValidate>
+    <form method="post" onSubmit={onSubmit} className="space-y-4" noValidate>
       <InputField id="email" label="Email" type="email" autoComplete="username" required />
       <InputField id="password" label="Password" type="password" autoComplete="current-password" required />
       {error && (

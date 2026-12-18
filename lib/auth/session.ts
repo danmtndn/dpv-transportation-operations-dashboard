@@ -45,3 +45,14 @@ export async function requirePageUser(): Promise<CurrentUser> {
   if (!user) redirect("/login");
   return user;
 }
+
+/**
+ * Page-level counterpart of requirePermission. Pages read the database
+ * directly, so they must apply the same role check as the API: a signed-in
+ * user whose role grants nothing (unknown or missing role) sees no data.
+ */
+export async function requirePagePermission(permission: Permission): Promise<CurrentUser> {
+  const user = await requirePageUser();
+  if (!can(user.role, permission)) redirect("/no-access");
+  return user;
+}

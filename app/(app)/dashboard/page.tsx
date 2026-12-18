@@ -4,14 +4,14 @@ import { RevenueByRouteChart } from "@/components/dashboard/revenue-by-route-cha
 import { RouteTable } from "@/components/dashboard/route-table";
 import { StatCard } from "@/components/dashboard/stat-card";
 import { Card } from "@/components/ui/card";
-import { requirePageUser } from "@/lib/auth/session";
+import { requirePagePermission } from "@/lib/auth/session";
 import { getDashboardData } from "@/lib/dashboard/service";
 import { formatUsd } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Dashboard" };
 
 export default async function DashboardPage() {
-  await requirePageUser();
+  await requirePagePermission("dashboard:read");
   const { summary, byRoute, byDate } = await getDashboardData();
   const profitNegative = summary.totalProfit.startsWith("-");
 
