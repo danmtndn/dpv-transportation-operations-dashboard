@@ -147,11 +147,9 @@ Database schema: [`drizzle/`](drizzle/) migrations (generated from [`lib/db/sche
   - turning the brief into a requirements traceability matrix and a phased plan;
   - writing design notes and a set of project rules for the AI agent (server-side checks, exact money, docs updated with code), so its output stayed consistent;
   - scaffolding the project, the Drizzle schema and migration, the seed data, the API, the UI and the tests;
-  - checking that the dashboard totals in the seed add up.
-
+  - checking that the dashboard totals in the seed add up;
   - running the security attack pass and the headless-browser checks.
-
-  I reviewed every change, and the project rules make the AI record each of its own mistakes and the fix.
+- **How I kept it correct:** I reviewed every change, and the project rules make the AI record each of its own mistakes and the fix.
 - **Where the AI got it wrong:** it chose `AdminDemo#2026` as the demo password in `.env.example`. dotenv treats an unquoted `#` as the start of a comment, so the seed script quietly stored the password as `AdminDemo`, and signing in with the documented password failed. The automated tests passed anyway, because they set passwords directly in the Vitest config instead of going through dotenv. The manual curl walkthrough caught it. I confirmed it by printing the parsed value, changed the passwords to `-2026`, and added a "quote values that contain `#`" note to `.env.example`. The attack pass caught two more AI mistakes: it had copied Better Auth's example Admin role, which quietly granted every user-management power (impersonation, password resets), and its error helper crashed on a `?constructor=1` query. Both are fixed and tested. Two smaller ones: a dependency conflict, and a test that copied the code it was supposed to check.
 - **Testing before submission:** see *How I tested* above.
 
